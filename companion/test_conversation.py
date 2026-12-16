@@ -12,7 +12,7 @@ class ConversationTests(unittest.TestCase):
         self.assertEqual(respond("locate biome cherry grove",[])["command"],"locate biome cherry grove")
     @patch("conversation.urllib.request.urlopen")
     def test_banter_does_not_execute(self,open_url):
-        payload={"choices":[{"message":{"content":json.dumps({"answer":"Only if gravity gets involved.","command":"highlight players","wiki":"","offer":""})}}]}
+        payload=dict(message=dict(content=json.dumps(dict(answer="Only if gravity gets involved.",command="highlight players",wiki="",offer=""))))
         open_url.return_value=io.BytesIO(json.dumps(payload).encode())
         r=respond("Would z4 quick drop?",[],"ollama","test")
         self.assertEqual(r["answer"],"Only if gravity gets involved.")
