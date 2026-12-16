@@ -21,3 +21,5 @@ processResources {
     from('docs/VOICE.md') { into 'smpassistant/companion' }
     from('docs/OLLAMA.md') { into 'smpassistant/companion' }
 }
+
+processResources { from('docs/NEMOTRON.md') { into 'smpassistant/companion' } }

@@ -29,7 +29,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not self.authorized(): return self.send_json({},403)
         if self.path=="/health":return self.send_json({"ok":True,"backend":BACKEND,"model":MODEL})
         if self.path=="/models":
-            try:return self.send_json({"models":models()})
+            try:return self.send_json({"models":models(BACKEND)})
             except InferenceError as exc:return self.send_json({"error":str(exc)},503)
         if self.path!="/request": return self.send_json({},404)
         try: text=REQUESTS.get_nowait()
@@ -173,8 +173,8 @@ def main():
         missing=[name for name in ("numpy","sounddevice","faster_whisper","pyttsx3") if importlib.util.find_spec(name) is None]
         if missing:p.error("Missing voice packages: "+", ".join(missing)+". Install requirements.txt explicitly, or start in text-only mode.")
     if args.check:
-        if BACKEND=="ollama":
-            try:print(json.dumps({"models":models(),"selected":MODEL}),flush=True)
+        if BACKEND in ("ollama","omniroute"):
+            try:print(json.dumps({"models":models(BACKEND),"selected":MODEL}),flush=True)
             except InferenceError as exc:p.error(str(exc))
         else:print("Python ready; backend: "+BACKEND,flush=True)
         return

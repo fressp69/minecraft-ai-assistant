@@ -146,7 +146,7 @@ final class AssistantScreen extends Screen {
                 button(243,205,154,"Stop companion",CompanionProcess::stop);
                 button(406,205,154,"Test connection",CompanionProcess::test);
                 dynamic(80,235,480,()->"Backend: "+Objects.toString(CFG.aiBackend,"ollama")+" / Bridge: "+VOICE.status(),GOLD);
-                line(80,249,480,"Cloud tags send prompts/history to Ollama. Sign in yourself.",MUTED);
+                line(80,249,480,"Cloud backends send prompts/history to the selected provider.",MUTED);
                 line(80,263,480,"Text needs Python only. Voice setup: exported VOICE.md.",MUTED);
             }
             case PROMPT -> {

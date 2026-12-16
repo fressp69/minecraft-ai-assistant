@@ -5,8 +5,8 @@ import java.io.*;
 import java.util.List;
 
 final class CompanionExport {
-    private static final List<String> FILES=List.of("assistant.py","router.py","conversation.py","inference.py","vanilla_locator.py","speaker.py","requirements.txt","VOICE.md","OLLAMA.md");
-    static Path directory(){return FabricLoader.getInstance().getConfigDir().resolve("smpassistant-companion-v4");}
+    private static final List<String> FILES=List.of("assistant.py","router.py","conversation.py","inference.py","vanilla_locator.py","speaker.py","requirements.txt","VOICE.md","OLLAMA.md","NEMOTRON.md");
+    static Path directory(){return FabricLoader.getInstance().getConfigDir().resolve("smpassistant-companion-v5");}
     static void export(){
         Path dir=directory();
         try{
@@ -18,7 +18,7 @@ final class CompanionExport {
                     if(!Files.exists(dir.resolve(name)))Files.copy(in,dir.resolve(name));
                 }
             }
-            AssistantClient.say("Companion source exported to config/smpassistant-companion-v4.");
+            AssistantClient.say("Companion source exported to config/smpassistant-companion-v5.");
         }catch(IOException ex){AssistantClient.say("Could not export companion files: "+ex.getMessage());}
     }
 }

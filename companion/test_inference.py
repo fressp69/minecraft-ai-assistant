@@ -2,12 +2,49 @@ import io
 import json
 import unittest
 import urllib.error
+import os
+import tempfile
+from pathlib import Path
 from unittest.mock import patch
-from inference import chat, models, InferenceError
+from inference import chat, models, InferenceError, omniroute_headers
 from conversation import respond
 from router import route
 
 class InferenceTests(unittest.TestCase):
+    @patch.dict(os.environ,{"OMNIROUTE_API_KEY":"local-router-test-key"},clear=True)
+    @patch("inference.urllib.request.urlopen")
+    def test_nemotron_auth_schema_and_thinking(self, call):
+        call.return_value=io.BytesIO(b'{"choices":[{"finish_reason":"stop","message":{"content":"{}"}}]}')
+        chat([],"omniroute","nvidia/nvidia/nemotron-3.5-lightning-30b-a3b",{"type":"object"})
+        request=call.call_args.args[0]
+        self.assertEqual(request.get_header("Authorization"),"Bearer local-router-test-key")
+        payload=json.loads(request.data)
+        self.assertFalse(payload["chat_template_kwargs"]["enable_thinking"])
+        self.assertEqual(payload["response_format"]["json_schema"]["schema"],{"type":"object"})
+
+    @patch.dict(os.environ,{"OMNIROUTE_API_KEY":"local-router-test-key"},clear=True)
+    @patch("inference.urllib.request.urlopen")
+    def test_omniroute_catalog(self, call):
+        call.return_value=io.BytesIO(b'{"data":[{"id":"nvidia/nvidia/nemotron-3.5-lightning-30b-a3b"}]}')
+        self.assertEqual(models("omniroute"),["nvidia/nvidia/nemotron-3.5-lightning-30b-a3b"])
+        self.assertIn("Authorization",call.call_args.args[0].headers)
+
+    @patch.dict(os.environ,{},clear=True)
+    def test_client_key_file_and_missing_key(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with patch("inference.__file__",str(Path(folder)/"inference.py")):
+                with self.assertRaisesRegex(InferenceError,"NVIDIA key in OmniRoute"):
+                    omniroute_headers()
+                Path(folder,"omniroute-key.txt").write_text("test-local-key\n")
+                self.assertEqual(omniroute_headers(),{"Authorization":"Bearer test-local-key"})
+
+    @patch.dict(os.environ,{"OMNIROUTE_API_KEY":"local-router-test-key"},clear=True)
+    @patch("inference.urllib.request.urlopen")
+    def test_omniroute_auth_error_does_not_request_ollama_signin(self, call):
+        call.side_effect=urllib.error.HTTPError("http://localhost",401,"",{},None)
+        with self.assertRaisesRegex(InferenceError,"OmniRoute rejected its client key"):
+            chat([],"omniroute","test")
+
     @patch("inference.urllib.request.urlopen")
     def test_local_schema_and_bounds(self, call):
         call.return_value=io.BytesIO(b'{"message":{"content":"{}"}}')

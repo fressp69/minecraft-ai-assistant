@@ -47,7 +47,7 @@ final class CompanionProcess {
                     if(!voice)command.add("--text-only");
                     Process launched=new ProcessBuilder(command).directory(CompanionExport.directory().toFile()).redirectErrorStream(true).redirectOutput(CompanionExport.directory().resolve("companion.log").toFile()).start();
                     synchronized(CompanionProcess.class){if(epoch==generation)process=launched;else launched.destroy();}
-                    message="Companion launched. Test connection; startup errors appear in config/smpassistant-companion-v4/companion.log.";
+                    message="Companion launched. Test connection; startup errors appear in config/smpassistant-companion-v5/companion.log.";
                 }
             }catch(IOException ex){message="Could not start Python. Install Python or start the exported scripts manually. See VOICE.md.";}
             String reply=message;MC.execute(()->{starting=false;VOICE.reset();say(epoch==generation?reply:"Companion startup cancelled.");});
@@ -59,22 +59,27 @@ final class CompanionProcess {
         HTTP.sendAsync(req,HttpResponse.BodyHandlers.ofString()).whenComplete((r,e)->MC.execute(()->{
             if(e!=null||r.statusCode()!=200){say("Companion unavailable. Check Python and companion.log.");return;}
             try{var o=JsonParser.parseString(r.body()).getAsJsonObject();say("Companion connected: "+o.get("backend").getAsString()+" / "+o.get("model").getAsString()+". Send a Prompt question to test inference.");}
-            catch(Exception ex){say("Unexpected health response. Export and restart the v4 companion.");}
+            catch(Exception ex){say("Unexpected health response. Export and restart the v5 companion.");}
         }));
     }
     static void refreshModels(){
-        var req=HttpRequest.newBuilder(URI.create("http://127.0.0.1:11434/api/tags")).timeout(Duration.ofSeconds(3)).GET().build();
-        HTTP.sendAsync(req,HttpResponse.BodyHandlers.ofString()).whenComplete((r,e)->MC.execute(()->{
-            if(e!=null||r.statusCode()!=200){say("Ollama unavailable. Start Ollama, then refresh models.");return;}
+        boolean omni="omniroute".equals(CFG.aiBackend);
+        if(omni&&!CFG.voiceEnabled){say("Enable and start the companion before refreshing OmniRoute models.");return;}
+        var builder=HttpRequest.newBuilder(URI.create(omni?"http://127.0.0.1:8766/models":"http://127.0.0.1:11434/api/tags")).timeout(Duration.ofSeconds(7));
+        if(omni)builder.header("Authorization","Bearer "+CFG.voiceToken);
+        HTTP.sendAsync(builder.GET().build(),HttpResponse.BodyHandlers.ofString()).whenComplete((r,e)->MC.execute(()->{
+            if(e!=null){say(omni?"Start the companion and OmniRoute, then refresh models.":"Ollama unavailable. Start Ollama, then refresh models.");return;}
             try{
+                var root=JsonParser.parseString(r.body()).getAsJsonObject();
+                if(r.statusCode()!=200){say(root.has("error")?root.get("error").getAsString():"Model discovery failed. Check backend configuration.");return;}
                 var found=new ArrayList<String>();
-                for(var m:JsonParser.parseString(r.body()).getAsJsonObject().getAsJsonArray("models"))found.add(m.getAsJsonObject().get("name").getAsString());
-                models.clear();models.addAll(found);say("Found "+models.size()+" Ollama models. Next model cycles the list.");
-            }catch(Exception ex){say("Unexpected Ollama model list.");}
+                for(var m:root.getAsJsonArray("models"))found.add(omni?m.getAsString():m.getAsJsonObject().get("name").getAsString());
+                models.clear();models.addAll(found);say("Found "+models.size()+" models. Next model cycles the list.");
+            }catch(Exception ex){say("Unexpected model list. Export and restart the latest companion.");}
         }));
     }
     static String nextModel(String current){
-        if(models.isEmpty()){say("Refresh models first, or type a cloud tag such as gpt-oss:20b-cloud.");return current;}
+        if(models.isEmpty()){say("Refresh models first, or type the full provider/model route.");return current;}
         return models.get((models.indexOf(current)+1)%models.size());
     }
 }
