@@ -15,10 +15,11 @@ import static dev.smpassistant.AssistantClient.*;
 final class CompanionProcess {
     private static Process process;
     private static boolean starting;
+    private static int generation;
     private static final HttpClient HTTP=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
     private static final List<String> models=new ArrayList<>();
     static {Runtime.getRuntime().addShutdownHook(new Thread(CompanionProcess::stopOwned));}
-    private static synchronized void stopOwned(){if(process!=null){process.destroy();process=null;}}
+    private static synchronized void stopOwned(){generation++;if(process!=null){process.destroy();process=null;}}
     static void stop(){stopOwned();VOICE.reset();say("Stopped companion started by this mod.");}
     static void start(){
         if(starting||(process!=null&&process.isAlive())){say("Companion is already starting or running. Stop it before changing models.");return;}
@@ -27,6 +28,7 @@ final class CompanionProcess {
         CompanionExport.export();
         if(!Files.isRegularFile(CompanionExport.directory().resolve("assistant.py")))return;
         starting=true;
+        int epoch=generation;
         String backend=CFG.aiBackend,model=Objects.toString(CFG.aiModel,"");boolean voice=CFG.companionVoice;
         Path config=FabricLoader.getInstance().getConfigDir().resolve("smpassistant.json").toAbsolutePath();
         CompletableFuture.runAsync(()->{
@@ -44,11 +46,11 @@ final class CompanionProcess {
                     command.addAll(List.of("-u",CompanionExport.directory().resolve("assistant.py").toAbsolutePath().toString(),"--config",config.toString(),"--backend",backend,"--model",model));
                     if(!voice)command.add("--text-only");
                     Process launched=new ProcessBuilder(command).directory(CompanionExport.directory().toFile()).redirectErrorStream(true).redirectOutput(CompanionExport.directory().resolve("companion.log").toFile()).start();
-                    synchronized(CompanionProcess.class){process=launched;}
+                    synchronized(CompanionProcess.class){if(epoch==generation)process=launched;else launched.destroy();}
                     message="Companion launched. Test connection; startup errors appear in config/smpassistant-companion-v4/companion.log.";
                 }
             }catch(IOException ex){message="Could not start Python. Install Python or start the exported scripts manually. See VOICE.md.";}
-            String reply=message;MC.execute(()->{starting=false;VOICE.reset();say(reply);});
+            String reply=message;MC.execute(()->{starting=false;VOICE.reset();say(epoch==generation?reply:"Companion startup cancelled.");});
         });
     }
     static void test(){

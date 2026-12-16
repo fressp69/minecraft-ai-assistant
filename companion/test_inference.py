@@ -62,4 +62,14 @@ class InferenceTests(unittest.TestCase):
         self.assertEqual(respond("Locate the nearest ancient city.",[])["command"],"locate structure ancient city")
         self.assertEqual(respond("Add Z4 to our allies list.",[])["command"],"Add Z4 to our allies list")
 
+    @patch("conversation.chat")
+    def test_explanation_imperative_does_not_highlight_players(self, call):
+        call.return_value=json.dumps({"answer":"Villagers summon golems.","command":"highlight players"})
+        self.assertFalse(respond("Show me how an iron farm works",[],"ollama","test")["command"])
+
+    @patch("conversation.chat")
+    def test_model_cannot_substitute_locator_target(self, call):
+        call.return_value=json.dumps({"answer":"I can search.","command":"locate structure woodland mansion"})
+        self.assertFalse(respond("Find a desert temple",[],"ollama","test")["command"])
+
 if __name__=="__main__":unittest.main()

@@ -39,6 +39,15 @@ def respond(text,history,backend="none",model=""):
         cmd=obj.get("command","")
         if not isinstance(cmd,str) or not valid(cmd) or not re.match(r"(?i)^(?:please\s+)?(?:highlight|track|show|hide|enable|disable|turn|stop|open|locate|find)\b",text) or "?" in text or re.match(r"(?i)^(add|mark|track|confirm)\s",cmd):cmd=""
         if cmd:
+            # Conversation may suggest an allowlisted command only when its subject
+            # occurs in the explicit request. Questions such as 'show me how a farm
+            # works' must not trigger unrelated player/highlight actions.
+            subjects={"highlight players":"players","highlight hostile mobs":"hostile mobs",
+                      "hide players":"players","hide hostile mobs":"hostile mobs",
+                      "show players":"players","show my allies":"allies","list allies":"allies",
+                      "hazards on":"hazard","hazards off":"hazard",
+                      "open settings":"settings","open assistant":"assistant"}
+            if cmd.casefold() in subjects and subjects[cmd.casefold()] not in text.casefold():cmd=""
             # A model may normalize syntax, but may not choose a different target.
             target=re.match(r"(?i)^(?:locate (?:structure|biome|natural block)|highlight (?:entity|block)) (.+)$",cmd)
             if target and target[1].replace("minecraft:","").replace("_"," ").casefold() not in text.replace("_"," ").casefold():cmd=""
