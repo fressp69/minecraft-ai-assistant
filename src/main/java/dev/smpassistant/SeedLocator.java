@@ -13,11 +13,11 @@ final class SeedLocator {
     static boolean busy;
     static void search(String input,MinecraftClient mc){
         String name=input.trim().replace('_',' ');Integer type=TYPES.get(name);
-        if(type==null){AssistantClient.say("Structure not supported by this locator: "+name);return;}
+        if(type==null){VanillaLocator.search("structure",name);return;}
         String seed=AssistantClient.CFG.seeds.get(AssistantClient.scope);
         if(seed==null){AssistantClient.say("Set a world seed in the assistant screen.");return;}
         String dimension=mc.world.getRegistryKey().getValue().toString();
-        if((type==12&&!dimension.equals("minecraft:the_nether"))||(type!=12&&!dimension.equals("minecraft:overworld"))){AssistantClient.say("This structure is not supported in the current dimension.");return;}
+        if((type==12&&!dimension.equals("minecraft:the_nether"))||(type!=12&&!dimension.equals("minecraft:overworld"))){VanillaLocator.search("structure",name);return;}
         if(busy){AssistantClient.say("A locator search is already running.");return;}
         busy=true;var world=mc.world;String scope=AssistantClient.scope;double x=mc.player.getX(),z=mc.player.getZ();
         String url="http://127.0.0.1:7890/GetStructures/java?seed="+seed+"&x="+x+"&z="+z+"&radius=500&max=20&types="+type+"&version=1.21.9";

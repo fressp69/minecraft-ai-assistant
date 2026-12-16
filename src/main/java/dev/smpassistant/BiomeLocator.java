@@ -27,10 +27,10 @@ final class BiomeLocator {
     static void search(String query,MinecraftClient mc){
         String name=query.trim().replace(' ','_').replaceFirst("^minecraft:","");
         Integer id=IDS.get(name);
-        if(id==null){AssistantClient.say("Unsupported surface biome: "+name);return;}
+        if(id==null){VanillaLocator.search("biome",name);return;}
         String seed=AssistantClient.CFG.seeds.get(AssistantClient.scope);
         if(seed==null){AssistantClient.say("Set a world seed first.");return;}
-        if(!mc.world.getRegistryKey().getValue().toString().equals("minecraft:overworld")){AssistantClient.say("This locator supports Overworld surface biomes only.");return;}
+        if(!mc.world.getRegistryKey().getValue().toString().equals("minecraft:overworld")){VanillaLocator.search("biome",name);return;}
         if(busy){AssistantClient.say("A biome search is already running.");return;}
         busy=true;var world=mc.world;String scope=AssistantClient.scope;int x=mc.player.getBlockX(),z=mc.player.getBlockZ();
         AssistantClient.say("Searching for predicted "+name.replace('_',' ')+".");

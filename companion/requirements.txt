@@ -3,3 +3,5 @@ sounddevice>=0.5,<1
 numpy>=1.26,<3
 pyttsx3>=2.98,<3
 edge-tts>=7,<8
+
+nbtlib>=2,<3

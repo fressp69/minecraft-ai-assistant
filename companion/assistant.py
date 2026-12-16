@@ -2,6 +2,7 @@
 import argparse, asyncio, collections, hmac, http.server, json, os, queue, re, tempfile, threading, time
 from urllib.parse import urlparse
 from router import route
+from vanilla_locator import locate
 BACKEND="none"
 MODEL=""
 
@@ -25,11 +26,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_json({"text":text})
     def do_POST(self):
         if not self.authorized(): return self.send_json({},403)
-        if self.path not in ("/reply","/interpret"): return self.send_json({},404)
+        if self.path not in ("/reply","/interpret","/locate"): return self.send_json({},404)
         try:
             length=int(self.headers.get("Content-Length","0"))
             if not 0<length<=4096: return self.send_json({},400)
-            text=json.loads(self.rfile.read(length))["text"]
+            body=json.loads(self.rfile.read(length))
+            if self.path=="/locate":
+                try: return self.send_json({"text":locate(body)})
+                except Exception as exc: return self.send_json({"text":"Vanilla prediction failed: "+str(exc)[:160]})
+            text=body["text"]
             if not isinstance(text,str) or len(text)>1000: return self.send_json({},400)
             if self.path=="/interpret":
                 return self.send_json({"text":route(text[:200],BACKEND,MODEL)})

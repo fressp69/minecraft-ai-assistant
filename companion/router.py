@@ -13,7 +13,7 @@ FIXED = {
 TARGET = r"[a-zA-Z0-9_:. -]{1,80}"
 PATTERNS = [
     rf"highlight (?:entity|block) {TARGET}",
-    rf"locate (?:structure|biome|natural block) {TARGET}",
+    rf"locate (?:structure|biome|natural block|vanilla structure|vanilla biome) {TARGET}",
     r"(?:add|mark|track) [A-Za-z0-9_]{1,16} (?:to (?:our|my|the) allies(?: list)?|as (?:an )?ally|ally|unknown|as unknown)",
     r"confirm (?:[A-Za-z0-9_]{1,16}|[0-9]{1,3})",
 ]

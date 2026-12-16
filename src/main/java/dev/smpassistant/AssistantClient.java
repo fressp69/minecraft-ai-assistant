@@ -152,6 +152,9 @@ public final class AssistantClient implements ClientModInitializer {
         if(q.startsWith("highlight block ")){var id=Identifier.tryParse(normalize(q.substring(16)));if(id==null||!Registries.BLOCK.containsId(id)){say("Unknown block.");return;}blockFilter=id.toString();SCAN.clear();say("Tracking "+blockFilter);return;}
         if(q.startsWith("locate structure ")){SeedLocator.search(q.substring(17),MC);return;}
         if(q.startsWith("locate biome ")){BiomeLocator.search(q.substring(13),MC);return;}
+        if(q.startsWith("locate natural block ")){VanillaLocator.search("block",q.substring(21));return;}
+        if(q.startsWith("locate vanilla structure ")){VanillaLocator.search("structure",q.substring(25));return;}
+        if(q.startsWith("locate vanilla biome ")){VanillaLocator.search("biome",q.substring(21));return;}
         if(q.equals("show players")){say("Online players: "+String.join(", ",names().keySet()));return;}
         if(q.equals("list allies")){say("Online allies: "+names().entrySet().stream().filter(e->CFG.allies.getOrDefault(scope,Set.of()).contains(e.getValue().toString())).map(Map.Entry::getKey).sorted().reduce((x,y)->x+", "+y).orElse("None"));return;}
         if(q.equals("hide players")){players=false;refreshEntities();say("Player tracking off.");return;}
