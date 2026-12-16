@@ -146,7 +146,7 @@ public final class AssistantClient implements ClientModInitializer {
     static void request(String raw,boolean allowInterpret){request(raw,allowInterpret,true);}
     static void request(String raw,boolean allowInterpret,boolean speak){
         String s=raw.trim().replaceFirst("(?i)^(?:(?:hey\\s+)?(?:protocol|ultron))\\b[,: ]*","").replaceFirst("[.!?]+$","");String q=s.toLowerCase(Locale.ROOT);
-        if(q.startsWith("what about ")&&!previousSearch.isEmpty()&&s.substring(11).matches("[a-zA-Z0-9_ -]{1,45}")&&!s.substring(11).matches("(?i).*(?:how|why|what|would|could|should|think|work|craft|recipe|farm).*")){request(previousSearch+s.substring(11),false);return;}
+        if(q.startsWith("what about ")&&!previousSearch.isEmpty()&&s.substring(11).matches("[a-zA-Z0-9_ -]{1,45}")&&!s.substring(11).matches("(?i).*(?:how|why|what|would|could|should|think|work|craft|recipe|farm).*")){request((previousSearch.startsWith("locate ")&&BiomeLocator.recognizes(s.substring(11).replaceFirst("(?i)^a ",""))?"locate biome ":previousSearch)+s.substring(11).replaceFirst("(?i)^a ",""),false);return;}
         if(q.startsWith("same for ")&&!previousSearch.isEmpty()){request(previousSearch+s.substring(9),false);return;}
         if(q.equals("stop speaking")||q.equals("mute response")){VOICE.stopSpeech();return;}
         if(q.equals("open settings")||q.equals("open assistant")||q.equals("show my allies")){MC.setScreen(new AssistantScreen(q.equals("show my allies")?"PLAYERS":"OVERVIEW"));say("Assistant opened.");return;}

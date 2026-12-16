@@ -1,10 +1,11 @@
-"""Local, opt-in voice companion. No arbitrary shell actions or cloud model calls."""
+"""Local, opt-in bridge. Model calls may use an explicitly selected cloud tag."""
 import argparse, asyncio, collections, hmac, http.server, json, os, queue, re, tempfile, threading, time
 from urllib.parse import urlparse
 from router import route
 from conversation import respond
 from vanilla_locator import locate
 from speaker import Speaker
+from inference import models,InferenceError
 BACKEND="none"
 MODEL=""
 
@@ -14,6 +15,7 @@ REPLIES = queue.Queue(maxsize=16)
 SPEAKING = threading.Event()
 LISTENING = threading.Event()
 PENDING = threading.Event()
+INFERENCE = threading.Lock()
 FOLLOWUP_UNTIL = 0.0
 STOP_SPEECH = threading.Event()
 
@@ -25,6 +27,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_response(code); self.send_header("Content-Type","application/json"); self.send_header("Content-Length",str(len(data))); self.end_headers(); self.wfile.write(data)
     def do_GET(self):
         if not self.authorized(): return self.send_json({},403)
+        if self.path=="/health":return self.send_json({"ok":True,"backend":BACKEND,"model":MODEL})
+        if self.path=="/models":
+            try:return self.send_json({"models":models()})
+            except InferenceError as exc:return self.send_json({"error":str(exc)},503)
         if self.path!="/request": return self.send_json({},404)
         try: text=REQUESTS.get_nowait()
         except queue.Empty: text=""
@@ -51,7 +57,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if self.path=="/chat":
                 history=body.get("history",[])
                 if not isinstance(history,list):return self.send_json({},400)
-                return self.send_json(respond(text,history,BACKEND,MODEL))
+                if not INFERENCE.acquire(blocking=False):return self.send_json({"answer":"I'm still processing the previous request.","wiki":"","offer":"","command":""})
+                try:return self.send_json(respond(text,history,BACKEND,MODEL))
+                finally:INFERENCE.release()
             if self.path=="/interpret":
                 return self.send_json({"text":route(text[:200],BACKEND,MODEL)})
             REPLIES.put_nowait(text); PENDING.clear()
@@ -118,7 +126,7 @@ def listen(wake,speaker=None):
         print("Listening for",wake,flush=True)
         while True:
             a=audio_queue.get()
-            if PENDING.is_set() and time.monotonic()-pending_since>15:PENDING.clear()
+            if PENDING.is_set() and time.monotonic()-pending_since>42:PENDING.clear()
             if SPEAKING.is_set() or PENDING.is_set():
                 frames.clear();command.clear();armed=False;LISTENING.clear();continue
             if not armed:
@@ -148,9 +156,28 @@ def listen(wake,speaker=None):
                     except queue.Full:pass
 
 def main():
-    global BACKEND,MODEL
-    p=argparse.ArgumentParser();p.add_argument("--text-only",action="store_true");p.add_argument("--wake",default="Protocol|Ultron",help="Wake words separated by |");p.add_argument("--edge-tts",action="store_true");p.add_argument("--voice",default="en-US-ChristopherNeural");p.add_argument("--backend",choices=("none","ollama","omniroute"),default="none");p.add_argument("--model",default="");p.add_argument("--speaker-model");p.add_argument("--speaker-profile",default="speaker-owner.npy");p.add_argument("--speaker-threshold",type=float,default=.45);p.add_argument("--enroll-voice",action="store_true");args=p.parse_args()
+    global BACKEND,MODEL,TOKEN
+    p=argparse.ArgumentParser();p.add_argument("--text-only",action="store_true");p.add_argument("--wake",default="Protocol|Ultron",help="Wake words separated by |");p.add_argument("--edge-tts",action="store_true");p.add_argument("--voice",default="en-US-ChristopherNeural");p.add_argument("--backend",choices=("none","ollama","omniroute"),default="none");p.add_argument("--model",default="");p.add_argument("--speaker-model");p.add_argument("--speaker-profile",default="speaker-owner.npy");p.add_argument("--speaker-threshold",type=float,default=.45);p.add_argument("--enroll-voice",action="store_true")
+    p.add_argument("--config",help="Read only the companion token from an existing mod config")
+    p.add_argument("--check",action="store_true",help="Check dependencies/model connection without opening a microphone")
+    # Parse after all options are registered; no credentials appear in argv.
+    args=p.parse_args()
     BACKEND,MODEL=args.backend,args.model
+    if args.config:
+        try:
+            with open(args.config,encoding="utf-8") as config:TOKEN=json.load(config).get("voiceToken","")
+        except (OSError,ValueError):p.error("Cannot read the selected Minecraft config.")
+    if not isinstance(TOKEN,str):p.error("Invalid companion token.")
+    if not args.text_only:
+        import importlib.util
+        missing=[name for name in ("numpy","sounddevice","faster_whisper","pyttsx3") if importlib.util.find_spec(name) is None]
+        if missing:p.error("Missing voice packages: "+", ".join(missing)+". Install requirements.txt explicitly, or start in text-only mode.")
+    if args.check:
+        if BACKEND=="ollama":
+            try:print(json.dumps({"models":models(),"selected":MODEL}),flush=True)
+            except InferenceError as exc:p.error(str(exc))
+        else:print("Python ready; backend: "+BACKEND,flush=True)
+        return
     if not 0<args.speaker_threshold<1:p.error("Speaker threshold must be between 0 and 1.")
     if args.enroll_voice and not args.speaker_model:p.error("--speaker-model required for enrollment")
     speaker=Speaker(args.speaker_model,args.speaker_profile,args.speaker_threshold,args.enroll_voice) if args.speaker_model else None

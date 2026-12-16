@@ -24,6 +24,7 @@ final class BiomeLocator {
       Map.entry("mangrove_swamp",184),Map.entry("cherry_grove",185),Map.entry("pale_garden",186));
     static boolean busy;
     record Point(int x,int z,double distance){}
+    static boolean recognizes(String query){return IDS.containsKey(query.toLowerCase(Locale.ROOT).replace(' ','_').replaceFirst("^minecraft:",""));}
     static void search(String query,MinecraftClient mc){
         String name=query.trim().replace(' ','_').replaceFirst("^minecraft:","");
         Integer id=IDS.get(name);

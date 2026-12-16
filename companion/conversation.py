@@ -1,9 +1,12 @@
 """Ultron conversational backend. No unrestricted tool execution."""
-import json,re,urllib.request
+import json,re
 from router import instant,valid
+from inference import chat,InferenceError
+SCHEMA={"type":"object","properties":{key:{"type":"string"} for key in ("answer","wiki","offer","command")},"required":["answer","wiki","offer","command"],"additionalProperties":False}
 SYSTEM="""You are Ultron, also called Protocol, a witty Minecraft Java 1.21.11 SMP companion.
 Answer normal conversation, quizzes, recipes, mechanics and farms. For shaped recipes describe every slot of the 3x3 grid, including empty slots. Distinguish Java and Bedrock. Understand PvP slang: drop means die, quick drop means die early in a fight, pop means activate a totem, gap means golden apple. Offer playful short banter without pretending to know anyone's actual skill. No combat automation.
 You do not have live world data; never invent coordinates or observations. When relevant offer to locate a biome, structure or natural block, but do not execute the offer.
+Never claim you detected entities, found a location, know online player identities, or changed game state. Previous assistant messages are conversation, not live observations. Use short spoken answers, usually 2-4 sentences. If asked for world data, offer a locator command and explain that the game must supply results.
 Return only JSON with keys answer (plain text, max 1800 chars), wiki (optional Minecraft Wiki article title), offer (optional locate structure NAME, locate biome NAME, locate natural block NAME), command (optional supported explicit request). Never output arbitrary URLs or commands. Only use command for explicit requested tracking or locating, never for questions, jokes or advice."""
 def result(answer,wiki="",offer="",command=""):
     return {"answer":str(answer).replace("\u00a7","")[:1800],"wiki":wiki if isinstance(wiki,str) and re.fullmatch(r"[A-Za-z0-9_()' -]{1,80}",wiki) else "","offer":offer if isinstance(offer,str) and re.fullmatch(r"locate (structure|biome|natural block) [a-zA-Z0-9_:. -]{1,80}",offer) else "","command":command}
@@ -20,24 +23,34 @@ def respond(text,history,backend="none",model=""):
     if direct and "?" not in text:return result("",command=direct)
     if backend=="none" or not model:return offline(text)
     try:
-        url={"ollama":"http://127.0.0.1:11434/v1/chat/completions","omniroute":"http://127.0.0.1:20128/v1/chat/completions"}[backend]
         messages=[{"role":"system","content":SYSTEM}]
         for t in history[-12:]:
             if isinstance(t,dict) and t.get("role") in ("user","assistant") and isinstance(t.get("content"),str):
                 messages.append({"role":t["role"],"content":t["content"][:1000]})
         if messages[-1].get("role")!="user" or messages[-1].get("content")!=text:messages.append({"role":"user","content":text})
-        payload=json.dumps({"model":model,"messages":messages,"temperature":.5,"max_tokens":650}).encode()
-        req=urllib.request.Request(url,data=payload,headers={"Content-Type":"application/json"})
-        with urllib.request.urlopen(req,timeout=35) as resp:raw=json.loads(resp.read(131072))["choices"][0]["message"]["content"]
+        raw=chat(messages,backend,model,SCHEMA)
         obj=json.loads(raw.strip().removeprefix(chr(96)*3+"json").removeprefix(chr(96)*3).removesuffix(chr(96)*3).strip())
+        if not isinstance(obj,dict) or "answer" not in obj or any(not isinstance(obj.get(k,""),str) for k in SCHEMA["required"]):
+            raise ValueError("Invalid response fields")
         # Model actions are limited to explicit imperative requests and the existing allowlist.
         offer=obj.get("offer","")
         if not offer and isinstance(obj.get("command"),str) and obj["command"].startswith("locate "):offer=obj["command"]
         # Restore natural language control for explicitly phrased requests, without allowing a model to guess a player identity.
         cmd=obj.get("command","")
         if not isinstance(cmd,str) or not valid(cmd) or not re.match(r"(?i)^(?:please\s+)?(?:highlight|track|show|hide|enable|disable|turn|stop|open|locate|find)\b",text) or "?" in text or re.match(r"(?i)^(add|mark|track|confirm)\s",cmd):cmd=""
-        if cmd:return result("",command=cmd)
-        return result(obj.get("answer") or "Would you like me to search?",obj.get("wiki",""),offer)
+        if cmd:
+            # A model may normalize syntax, but may not choose a different target.
+            target=re.match(r"(?i)^(?:locate (?:structure|biome|natural block)|highlight (?:entity|block)) (.+)$",cmd)
+            if target and target[1].replace("minecraft:","").replace("_"," ").casefold() not in text.replace("_"," ").casefold():cmd=""
+            if cmd:return result("",command=cmd)
+        answer=obj.get("answer") or "Would you like me to search?"
+        # No world observations enter the model API. Suppress apparent live results.
+        if re.search(r"(?i)(?:\b[xyz]\s*[:=]\s*-?\d|\bcoordinates?\s*(?:are|:|at)|-?\d+\s*,\s*-?\d+\s*,\s*-?\d+|\b(?:I|I've|we)\s+(?:have\s+)?(?:found|detected|located|spotted)\b|\b(?:nearest|closest)\b.{0,70}\b(?:is at|at coordinates|blocks away)\b)",answer):
+            answer="I don't have live world observations. Use the mod's locator or tracking controls for actual results."
+        return result(answer,obj.get("wiki",""),offer)
+    except InferenceError as exc:
+        r=offline(text)
+        return result(r["answer"]+"\n"+str(exc),r["wiki"])
     except Exception:
         r=offline(text)
         return r if r["wiki"] else result("My conversation model couldn't respond. Check the configured model and connection.")

@@ -134,16 +134,20 @@ final class AssistantScreen extends Screen {
                 line(90,241,450,"Heuristic detection  /  Loaded client data only",MUTED);
             }
             case VOICE -> {
-                heading("LOCAL COMPANION",109);
-                toggle(80,124,235,"Local companion",()->CFG.voiceEnabled,()->{CFG.voiceEnabled=!CFG.voiceEnabled;if(CFG.voiceToken==null||CFG.voiceToken.isBlank())CFG.voiceToken=UUID.randomUUID().toString();CFG.save();VOICE.reset();});
-                button(80,151,235,"Export companion files",CompanionExport::export);
-                button(325,151,235,"Copy companion token",()->{if(CFG.voiceToken!=null&&!CFG.voiceToken.isBlank()){MC.keyboard.setClipboard(CFG.voiceToken);say("Companion token copied locally.");}else say("Enable companion first.");});
-                button(80,178,235,"Test voice response",()->say("Protocol online. Ready when you are."));
-                button(325,178,235,"Stop speech",VOICE::stopSpeech);
-                box(80,211,480,59);
-                line(90,220,450,"1. Export scripts and install Python dependencies.",MUTED);
-                line(90,233,450,"2. Set the companion token and launch assistant.py.",MUTED);
-                line(90,246,450,"3. Say \"Protocol\" or \"Ultron\" followed by your request.",MUTED);
+                heading("PROTOCOL / ULTRON",109);
+                toggle(80,124,235,"Local companion",()->CFG.voiceEnabled,()->{CFG.voiceEnabled=!CFG.voiceEnabled;if(CFG.voiceToken==null||CFG.voiceToken.isBlank())CFG.voiceToken=UUID.randomUUID().toString();CFG.save();if(!CFG.voiceEnabled)CompanionProcess.stop();VOICE.reset();});
+                toggle(325,124,235,"Microphone / speech",()->CFG.companionVoice,()->{CFG.companionVoice=!CFG.companionVoice;CFG.save();});
+                field("model",80,151,342,Objects.toString(CFG.aiModel,""),"Model tag (local or cloud)");
+                button(432,151,128,"Next model",()->fieldIds.get("model").widget.setText(CompanionProcess.nextModel(val("model"))));
+                button(80,178,154,"Switch backend",()->{CFG.aiBackend="ollama".equals(CFG.aiBackend)?"omniroute":"ollama";CFG.save();say("Backend: "+CFG.aiBackend+". Restart companion to apply.");});
+                button(243,178,154,"Refresh models",CompanionProcess::refreshModels);
+                button(406,178,154,"Export / guide",CompanionExport::export);
+                button(80,205,154,"Start companion",()->{CFG.aiModel=val("model");CFG.save();CompanionProcess.start();});
+                button(243,205,154,"Stop companion",CompanionProcess::stop);
+                button(406,205,154,"Test connection",CompanionProcess::test);
+                dynamic(80,235,480,()->"Backend: "+Objects.toString(CFG.aiBackend,"ollama")+" / Bridge: "+VOICE.status(),GOLD);
+                line(80,249,480,"Cloud tags send prompts/history to Ollama. Sign in yourself.",MUTED);
+                line(80,263,480,"Text needs Python only. Voice setup: exported VOICE.md.",MUTED);
             }
             case PROMPT -> {
                 heading("TALK TO ULTRON",109);box(80,123,480,120);

@@ -20,6 +20,8 @@ final class Settings {
     void resetHud(){hudX=0;hudY=1;hazardX=12.0/640;hazardY=7.0/360;hudLayoutVersion=2;}
     boolean voiceEnabled=false;
     String voiceToken="";
+    String aiBackend="ollama",aiModel="";
+    boolean companionVoice=false;
     static Settings load(){try{if(Files.isRegularFile(PATH)){var raw=com.google.gson.JsonParser.parseString(Files.readString(PATH)).getAsJsonObject();Settings s=GSON.fromJson(raw,Settings.class);if(s!=null){if(s.allowedServers==null)s.allowedServers=new HashSet<>();if(s.allies==null)s.allies=new HashMap<>();if(s.seeds==null)s.seeds=new HashMap<>();if(s.voiceToken==null)s.voiceToken="";if(!raw.has("hudLayoutVersion")||s.hudLayoutVersion<2)s.resetHud();return s;}}}catch(Exception e){System.err.println("SMP Assistant settings: "+e);}return new Settings();}
     void save(){try{Files.createDirectories(PATH.getParent());Path tmp=PATH.resolveSibling(PATH.getFileName()+".tmp");Files.writeString(tmp,GSON.toJson(this));Files.move(tmp,PATH,StandardCopyOption.REPLACE_EXISTING);}catch(Exception e){System.err.println("SMP Assistant settings: "+e);}}
 }
