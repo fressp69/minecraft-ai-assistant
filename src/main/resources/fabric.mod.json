@@ -5,6 +5,18 @@
   "name": "Minecraft AI Assistant",
   "description": "Client-side SMP awareness and voice-controlled locator.",
   "environment": "client",
-  "entrypoints": {"client": ["dev.smpassistant.AssistantClient"]},
-  "depends": {"fabricloader": ">=0.19.3", "minecraft": "1.21.11", "java": ">=21", "fabric-api": "*"}
+  "entrypoints": {
+    "client": [
+      "dev.smpassistant.AssistantClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "minecraft": "1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  },
+  "mixins": [
+    "smpassistant.mixins.json"
+  ]
 }

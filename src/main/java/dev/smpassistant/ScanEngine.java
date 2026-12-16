@@ -12,14 +12,18 @@ final class ScanEngine {
     record Job(int x,int z,int section){}
     private final ArrayDeque<Job> queue=new ArrayDeque<>();
     private final ArrayDeque<ChunkPos> hazardQueue=new ArrayDeque<>();
-    private final Map<Job,List<BlockPos>> hits=new HashMap<>();
+    private final Map<Job,BitSet> hits=new HashMap<>();
+    private final Set<Job> queued=new HashSet<>();
+    private final Set<ChunkPos> known=new HashSet<>();
+    private final Set<ChunkPos> dirtyMarkers=new LinkedHashSet<>();
+    private int discovery;
     private final Map<ChunkPos,List<BlockPos>> markers=new HashMap<>();
     private List<BlockPos> nearest=List.of();
     private List<Hazard> last=List.of();
     private int cx=Integer.MIN_VALUE,cz,radius,tick;
     private String filter="";
     private boolean hazardMode;
-    void clear(){queue.clear();hazardQueue.clear();hits.clear();markers.clear();nearest=List.of();last=List.of();cx=Integer.MIN_VALUE;}
+    void clear(){queue.clear();queued.clear();known.clear();dirtyMarkers.clear();hazardQueue.clear();hits.clear();markers.clear();nearest=List.of();last=List.of();cx=Integer.MIN_VALUE;}
     List<BlockPos> matches(){return nearest;}
     List<Hazard> lastHazards(){return last;}
     private List<ChunkPos> loaded(MinecraftClient mc){
@@ -31,27 +35,55 @@ final class ScanEngine {
         out.sort(Comparator.comparingLong(p->(long)(p.x-cx)*(p.x-cx)+(long)(p.z-cz)*(p.z-cz)));
         return out;
     }
+    private void enqueue(Job j){if(queued.add(j))queue.addLast(j);}
+    void changed(BlockPos p){
+        if(cx==Integer.MIN_VALUE||!AssistantClient.inRange(p))return;
+        var chunk=new ChunkPos(p);
+        if(!filter.isEmpty()){
+            int section=AssistantClient.MC.world.getSectionIndex(p.getY());
+            var job=new Job(chunk.x,chunk.z,section);
+            // Old bits cannot be trusted until the dirty section has been rescanned.
+            hits.remove(job);if(queued.add(job))queue.addFirst(job);
+        }
+        if(hazardMode)dirtyMarkers.add(chunk);
+    }
+    void chunkChanged(ChunkPos p){
+        if(cx==Integer.MIN_VALUE)return;
+        known.remove(p);
+        hits.keySet().removeIf(j->j.x==p.x&&j.z==p.z);
+        markers.remove(p);
+        dirtyMarkers.remove(p);
+        discovery=0;
+    }
+    private void discover(MinecraftClient mc,BlockPos origin){
+        var available=new LinkedHashSet<>(loaded(mc));
+        known.retainAll(available);
+        hits.keySet().removeIf(j->!available.contains(new ChunkPos(j.x,j.z)));
+        markers.keySet().removeIf(p->!available.contains(p));
+        for(var p:available)if(known.add(p)){
+            var chunk=mc.world.getChunkManager().getChunk(p.x,p.z,ChunkStatus.FULL,false);
+            if(chunk==null)continue;
+            if(hazardMode)dirtyMarkers.add(p);
+            if(filter.isEmpty())continue;
+            ArrayList<Integer> order=new ArrayList<>();
+            for(int i=0;i<chunk.getSectionArray().length;i++)order.add(i);
+            order.sort(Comparator.comparingInt(i->Math.abs(mc.world.sectionIndexToCoord(i)*16+8-origin.getY())));
+            for(int i:order)enqueue(new Job(p.x,p.z,i));
+        }
+    }
     void tick(MinecraftClient mc,String block,boolean hazards){
         if(block.isEmpty()&&!hazards){clear();return;}
         var center=mc.player.getChunkPos();int r=mc.options.getClampedViewDistance();
-        if(cx!=center.x||cz!=center.z||radius!=r||!filter.equals(block)||hazardMode!=hazards){
-            clear();cx=center.x;cz=center.z;radius=r;filter=block;hazardMode=hazards;
+        if(cx==Integer.MIN_VALUE||!filter.equals(block)||hazardMode!=hazards){
+            clear();filter=block;hazardMode=hazards;discovery=0;
         }
+        if(cx!=center.x||cz!=center.z||radius!=r){cx=center.x;cz=center.z;radius=r;discovery=0;}
         var origin=mc.player.getBlockPos();
-        if(!block.isEmpty()&&queue.isEmpty()){
-            for(var p:loaded(mc)){
-                var chunk=mc.world.getChunkManager().getChunk(p.x,p.z,ChunkStatus.FULL,false);
-                if(chunk==null)continue;
-                ArrayList<Integer> order=new ArrayList<>();
-                for(int i=0;i<chunk.getSectionArray().length;i++)order.add(i);
-                order.sort(Comparator.comparingInt(i->Math.abs(mc.world.sectionIndexToCoord(i)*16+8-origin.getY())));
-                for(int i:order)queue.add(new Job(p.x,p.z,i));
-            }
-            hits.keySet().removeIf(j->mc.world.getChunkManager().getChunk(j.x,j.z,ChunkStatus.FULL,false)==null);
-        }
-        if(hazards&&hazardQueue.isEmpty()){
-            hazardQueue.addAll(loaded(mc));
-            markers.keySet().removeIf(p->mc.world.getChunkManager().getChunk(p.x,p.z,ChunkStatus.FULL,false)==null);
+        if(discovery--<=0){discover(mc,origin);discovery=20;}
+        // Low-frequency repair for block entity changes not accompanied by a block-state update.
+        if(hazards&&tick%200==0)dirtyMarkers.addAll(known);
+        if(hazards&&hazardQueue.isEmpty()&&!dirtyMarkers.isEmpty()){
+            hazardQueue.addAll(dirtyMarkers);dirtyMarkers.clear();
         }
         var id=block.isEmpty()?null:Identifier.tryParse(block);
         Block target=id==null?null:Registries.BLOCK.get(id);
@@ -70,29 +102,42 @@ final class ScanEngine {
         }
         int processed=0;
         while(target!=null&&!queue.isEmpty()&&processed++<24&&System.nanoTime()<deadline){
-            Job j=queue.removeFirst();var chunk=mc.world.getChunkManager().getChunk(j.x,j.z,ChunkStatus.FULL,false);
+            Job j=queue.removeFirst();queued.remove(j);if(Math.abs(j.x-cx)>radius||Math.abs(j.z-cz)>radius)continue;var chunk=mc.world.getChunkManager().getChunk(j.x,j.z,ChunkStatus.FULL,false);
             if(chunk==null){hits.remove(j);continue;}
             var section=chunk.getSection(j.section);
             if(!section.hasAny(s->s.isOf(target))){hits.remove(j);continue;}
-            // Maintain the nearest 32 matches per section, avoiding large caches for stone etc.
-            Comparator<BlockPos> distance=Comparator.comparingDouble(p->p.getSquaredDistance(origin));
-            var found=new PriorityQueue<BlockPos>(distance.reversed());
-            int y0=mc.world.sectionIndexToCoord(j.section)*16;
-            for(int y=0;y<16;y++)for(int z=0;z<16;z++)for(int x=0;x<16;x++){
-                if(!section.getBlockState(x,y,z).isOf(target))continue;
-                var p=new BlockPos(j.x*16+x,y0+y,j.z*16+z);
-                if(found.size()<32)found.add(p);else if(distance.compare(p,found.peek())<0){found.poll();found.add(p);}
-            }
-            if(found.isEmpty())hits.remove(j);else hits.put(j,List.copyOf(found));
+            // 512 bytes per dense section, not thousands of BlockPos objects.
+            BitSet found=new BitSet(4096);
+            for(int y=0;y<16;y++)for(int z=0;z<16;z++)for(int x=0;x<16;x++)
+                if(section.getBlockState(x,y,z).isOf(target))found.set((y<<8)|(z<<4)|x);
+            if(found.isEmpty())hits.remove(j);else hits.put(j,found);
         }
-        if(++tick%5==0){
-            var distance=Comparator.<BlockPos>comparingDouble(a->a.getSquaredDistance(origin));
-            var best=new PriorityQueue<BlockPos>(distance.reversed());
-            for(var positions:hits.values())for(var p:positions){
+        if(++tick%5==0)rebuildNearest(mc,origin);
+    }
+    static long lowerBound(int px,int py,int pz,int x,int y,int z){
+        long dx=Math.max(0,Math.max(x-px,px-(x+15)));
+        long dy=Math.max(0,Math.max(y-py,py-(y+15)));
+        long dz=Math.max(0,Math.max(z-pz,pz-(z+15)));
+        return dx*dx+dy*dy+dz*dz;
+    }
+    private void rebuildNearest(MinecraftClient mc,BlockPos origin){
+        var distance=Comparator.<BlockPos>comparingDouble(a->a.getSquaredDistance(origin));
+        var best=new PriorityQueue<BlockPos>(distance.reversed());
+        var jobs=new ArrayList<>(hits.keySet());
+        java.util.function.ToLongFunction<Job> bound=j->lowerBound(origin.getX(),origin.getY(),origin.getZ(),j.x*16,mc.world.sectionIndexToCoord(j.section)*16,j.z*16);
+        jobs.sort(Comparator.comparingLong(bound));
+        long deadline=System.nanoTime()+3_000_000L;
+        for(var j:jobs){
+            if(best.size()==128&&bound.applyAsLong(j)>best.peek().getSquaredDistance(origin))break;
+            if(System.nanoTime()>deadline)break;
+            if(!AssistantClient.inRange(new BlockPos(j.x*16,origin.getY(),j.z*16)))continue;
+            var bits=hits.get(j);int y0=mc.world.sectionIndexToCoord(j.section)*16;
+            for(int i=bits.nextSetBit(0);i>=0;i=bits.nextSetBit(i+1)){
+                var p=new BlockPos(j.x*16+(i&15),y0+(i>>8),j.z*16+((i>>4)&15));
                 if(best.size()<128)best.add(p);else if(distance.compare(p,best.peek())<0){best.poll();best.add(p);}
             }
-            nearest=best.stream().filter(AssistantClient::inRange).filter(p->target!=null&&mc.world.getBlockState(p).isOf(target)).sorted(distance).toList();
         }
+        nearest=best.stream().sorted(distance).toList();
     }
     boolean isExposed(MinecraftClient mc,BlockPos p){
         // At least one adjacent air block connected to an open sky column or near the surface.

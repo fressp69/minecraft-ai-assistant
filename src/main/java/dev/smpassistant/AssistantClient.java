@@ -48,6 +48,8 @@ public final class AssistantClient implements ClientModInitializer {
         open=KeyBindingHelper.registerKeyBinding(new KeyBinding("key.smpassistant.open",InputUtil.Type.KEYSYM,GLFW.GLFW_KEY_J,category));
         stop=KeyBindingHelper.registerKeyBinding(new KeyBinding("key.smpassistant.stop",InputUtil.Type.KEYSYM,GLFW.GLFW_KEY_O,category));
         ClientTickEvents.END_CLIENT_TICK.register(AssistantClient::tick);
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents.CHUNK_LOAD.register((w,c)->{if(w==MC.world)SCAN.chunkChanged(c.getPos());});
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents.CHUNK_UNLOAD.register((w,c)->{if(w==MC.world)SCAN.chunkChanged(c.getPos());});
         HudElementRegistry.addLast(Identifier.of("smpassistant","hud"),(context,counter)->render(context));
         ClientCommandRegistrationCallback.EVENT.register((dispatcher,access)->{
             dispatcher.register(literal("track").then(argument("username",StringArgumentType.word())
@@ -64,9 +66,12 @@ public final class AssistantClient implements ClientModInitializer {
         if(MC.getServer()!=null)return "local:"+MC.getServer().getSavePath(net.minecraft.util.WorldSavePath.ROOT).toAbsolutePath().normalize();
         return "";
     }
+    public static void blockChanged(net.minecraft.world.chunk.WorldChunk chunk,BlockPos pos){
+        if(MC.isOnThread()&&connected()&&chunk.getWorld()==MC.world&&allowed())SCAN.changed(pos);
+    }
     static void tick(MinecraftClient client){
         while(open.wasPressed())if(connected())MC.setScreen(new AssistantScreen());
-        while(stop.wasPressed())clear();
+        while(stop.wasPressed()){clear();hazards=false;}
         if(world!=MC.world){
             world=MC.world;scope=serverScope();clear();choices=List.of();choiceNames=List.of();hazards=false;
             lastAlertKey="";lastAlert=0;VOICE.reset();
@@ -77,7 +82,7 @@ public final class AssistantClient implements ClientModInitializer {
         VOICE.tick();
         if(!allowed()){entityTargets=List.of();SCAN.clear();return;}
         ticks++;
-        if(ticks%5==0)refreshEntities();
+        if(ticks%5==0){if(players||hostile||!entityFilter.isEmpty())refreshEntities();else entityTargets=List.of();}
         SCAN.tick(MC,blockFilter,hazards);
         if(hazards&&ticks%10==0)checkHazards();
     }
@@ -106,6 +111,7 @@ public final class AssistantClient implements ClientModInitializer {
         return m;
     }
     static void relationship(String name,boolean ally){
+        choices=List.of();choiceNames=List.of();
         if(!connected()){say("Join a world first.");return;}
         var roster=names();var options=Logic.candidates(name,roster.keySet());
         if(options.isEmpty()){say("No matching online player.");return;}

@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "dev.smpassistant.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "WorldChunkMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
