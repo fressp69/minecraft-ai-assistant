@@ -25,7 +25,7 @@ final class TrackingRequest {
     static Target parse(String text,Predicate<String> entity,Predicate<String> block,Predicate<String> biome,Predicate<String> structure){
         String q=clean(text);var action=ACTION.matcher(q);
         if(!action.matches())return null;
-        boolean loaded=loadedOnly(q)||q.startsWith("highlight block ")||q.startsWith("locate loaded block ");
+        boolean loaded=loadedOnly(q)||q.startsWith("locate loaded block ");
         String name=action.group(1).replaceAll(RANGE,"").strip();
         name=name.replaceFirst("^(?:(?:the|a|an|nearest|closest|nearby|some|any|all)\\s+)+","");
         String explicit="";

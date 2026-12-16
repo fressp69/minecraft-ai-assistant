@@ -227,11 +227,9 @@ public final class AssistantClient implements ClientModInitializer {
             case ENTITY -> {previousSearch="highlight entity ";entityFilter=name;refreshEntities();say("Tracking loaded "+name.replaceFirst("^minecraft:","").replace('_',' ')+" entities. No seed required.");}
             case BLOCK -> {
                 previousSearch=target.loadedOnly()?"locate loaded block ":"locate block ";blockFilter=name;SCAN.clear();
-                say("Tracking "+name+" in loaded chunks"+(target.loadedOnly()?" only.":". Also attempting natural generation search."));
-                if(!target.loadedOnly()){
-                    if(CFG.seeds.getOrDefault(scope,"").isBlank())say("Loaded-block tracking is active. Natural generation search additionally needs a world seed.");
-                    else VanillaLocator.search("block",name);
-                }
+                if(target.loadedOnly())say("Tracking "+name+" in loaded chunks only.");
+                else if(CFG.seeds.getOrDefault(scope,"").isBlank())say("Tracking "+name+" in loaded chunks. Natural generation search additionally needs a world seed.");
+                else {say("Tracking "+name+" in loaded chunks and attempting natural generation search.");VanillaLocator.search("block",name);}
             }
             case BIOME -> {if(target.loadedOnly())say("Render-distance-only locating supports entities and blocks. No seed search was started.");else{previousSearch="locate biome ";BiomeLocator.search(name.replace('_',' '),MC);}}
             case STRUCTURE -> {if(target.loadedOnly())say("Render-distance-only locating supports entities and blocks. No seed search was started.");else{previousSearch="locate structure ";SeedLocator.search(name.replace('_',' '),MC);}}

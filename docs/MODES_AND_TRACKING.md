@@ -17,7 +17,7 @@ The mode applies to voice input, the Prompt tab, the Overview request field and 
 | `find diamond ore within my view distance` | Same loaded-only scope. `near me`, `around me` and explicit loaded-block scope also restrict it. |
 | `track diamond ore` | Enable loaded-block tracking and also attempt the existing natural-generation predictor. |
 | `locate natural block diamond ore` | Include loaded tracking plus natural prediction, unless render-distance-only scope is stated. |
-| `highlight block diamond ore` | Preserve the existing explicit loaded-block GUI command. |
+| `highlight block diamond ore` | Without a scope restriction, enable loaded tracking plus natural prediction. The loaded-block GUI button explicitly requests loaded-only scope. |
 | `track TNT` | Ask whether the block or primed TNT entity is meant; both registry types exist. |
 
 Targets are checked against the actual entity/block registries before any seed request. Known plural names are resolved against the registries rather than guessed. Unknown names are rejected. Entities can only be tracked while actually loaded and non-invisible; this is not a global entity locator. Loaded block results use the existing bounded scanner and update over time as chunks load/unload.

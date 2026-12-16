@@ -1,5 +1,7 @@
 # Voice companion
 
+Use `/ultron casual` for conversation and jokes, or `/ultron aware` for feature requests. Aware is the default; your selection is saved across restarts. See [mode and tracking behavior](MODES_AND_TRACKING.md). Casual model replies cannot change game features.
+
 Local Ollama with qwen2.5:3b is the default for new configurations. See [local setup and verified recipe answers](LOCAL_OLLAMA.md). Existing backend choices are preserved.
 
 ## Start from the Voice tab (v7)

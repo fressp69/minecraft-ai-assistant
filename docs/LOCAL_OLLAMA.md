@@ -6,7 +6,7 @@ New configs default to `ollama` / `qwen2.5:3b`. Existing provider choices are pr
 2. Open Ollama and pull `qwen2.5:3b` (about 1.9 GB Q4_K_M weights). This is a trial on the GTX 1650 4 GB laptop, not a guarantee of smooth simultaneous gameplay.
 3. Install the latest Fabric 1.21.11 JAR and Fabric API. Restart Minecraft after replacing the mod.
 4. J -> Voice -> enable Local companion, select Ollama, enter `qwen2.5:3b`, then Start companion. Text chat needs Python only. Exported v7 files preserve previous v5 edits. Stop an old companion before starting v6 on port 8766.
-5. Refresh models and Test connection, then ask a question in Prompt. Actual microphone/TTS still needs the explicit packages in VOICE.md.
+5. Refresh models and Test connection, select `/ultron casual`, then ask a question in Prompt to test conversation. Use `/ultron aware` for feature commands (the default mode). Your mode is saved across restarts. Actual microphone/TTS still needs the explicit packages in VOICE.md.
 
 The existing local profile caps context at 4096, uses two CPU threads, a 60-second residency and bounded output. Requests use an enforced JSON schema. There is no automatic cloud fallback. Model residency can be inspected with `ollama ps`; use `ollama stop qwen2.5:3b` to release it. Starting a local model alongside Minecraft may require closing other memory-heavy applications; the setup never closes them automatically.
 

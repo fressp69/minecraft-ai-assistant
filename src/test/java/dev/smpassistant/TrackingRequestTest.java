@@ -28,7 +28,8 @@ class TrackingRequestTest {
         var target=parse("track diamond ore");assertEquals(TrackingRequest.Kind.BLOCK,target.kind());assertFalse(target.loadedOnly());
     }
     @Test void naturalBlockAlsoIncludesLoadedTracking(){assertFalse(parse("find the nearest natural block diamond ore").loadedOnly());}
-    @Test void explicitLoadedGuiCommandPreservesOldBehavior(){assertTrue(parse("highlight block diamond ore").loadedOnly());}
+    @Test void explicitLoadedGuiCommandPreservesLoadedScope(){assertTrue(parse("locate loaded block diamond ore").loadedOnly());}
+    @Test void highlightWithoutScopeAlsoSearchesBoth(){assertFalse(parse("highlight block diamond ore").loadedOnly());}
     @Test void entityAndBlockCollisionRequiresClarification(){
         assertEquals(TrackingRequest.Kind.AMBIGUOUS,parse("find tnt").kind());
         assertEquals(TrackingRequest.Kind.ENTITY,parse("track entity tnt").kind());

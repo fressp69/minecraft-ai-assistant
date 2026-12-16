@@ -99,7 +99,7 @@ final class AssistantScreen extends Screen {
             }
             case BLOCKS -> {
                 heading("LOADED BLOCK TRACKING",109);field("block",80,124,480,blockFilter.replaceFirst("^minecraft:",""),"Block ID");
-                button(80,150,235,"Track loaded blocks",()->request("highlight block "+val("block")));
+                button(80,150,235,"Track loaded blocks",()->request("locate loaded block "+val("block")));
                 button(325,150,235,"Clear block tracking",()->{request("stop block tracking");fieldIds.get("block").widget.setText("");});
                 box(80,182,480,59);
                 dynamic(90,192,450,()->"Matches: "+SCAN.matches().size()+(SCAN.complete()?"":" (scanning)"),GOLD);
@@ -311,7 +311,7 @@ final class AssistantScreen extends Screen {
         }
         if(focus!=null){
             if(input.key()==GLFW.GLFW_KEY_ENTER&&page==Page.PROMPT){submitPrompt();return true;}
-            if(input.key()==GLFW.GLFW_KEY_ENTER&&page==Page.OVERVIEW){request(val("request"));return true;}
+            if(input.key()==GLFW.GLFW_KEY_ENTER&&page==Page.OVERVIEW){Conversation.submit(val("request"),true);return true;}
             String before=focus.widget.getText();boolean result=focus.widget.keyPressed(input);
             if(!before.equals(focus.widget.getText()))GuiFx.type(focus.widget.getText().length());if(result)return true;
         }
