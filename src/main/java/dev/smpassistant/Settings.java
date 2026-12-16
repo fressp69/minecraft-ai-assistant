@@ -11,6 +11,8 @@ final class Settings {
     Map<String,Set<String>> allies=new HashMap<>();
     Map<String,String> seeds=new HashMap<>();
     boolean hudVisible=true;
+    double hazardX=0.02,hazardY=0.02;
+    double subtitleX=0.02,subtitleY=0.80;
     double hudX=0.02,hudY=0.70;
     boolean voiceEnabled=false;
     String voiceToken="";

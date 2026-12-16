@@ -19,7 +19,7 @@ final class AssistantScreen extends Screen {
         button("Hostile mobs",left+14+half,top+84,half,()->{if(requireAllowed())hostile=!hostile;});
         button("Hazards",left+8,top+108,half,()->{if(requireAllowed()){hazards=!hazards;hazardMessage="";}});
         button("Stop tracking",left+14+half,top+108,half,AssistantClient::clear);
-        button("HUD anchor",left+8,top+132,half,()->{CFG.hudX=CFG.hudX<0.3?0.68:0.02;CFG.hudY=CFG.hudY>0.3?0.08:0.70;CFG.save();});
+        button("Edit HUD",left+8,top+132,half,()->MC.setScreen(new HudEditor(this)));
         button("HUD visibility",left+14+half,top+132,half,()->{CFG.hudVisible=!CFG.hudVisible;CFG.save();});
         button("Set seed from input",left+8,top+156,half,()->{try{CFG.seeds.put(scope,Long.toString(Long.parseLong(input.getText().trim())));CFG.save();say("Seed saved locally.");}catch(Exception e){say("Enter a signed 64-bit seed.");}});
         button("Voice on/off",left+14+half,top+156,half,()->{CFG.voiceEnabled=!CFG.voiceEnabled;if(CFG.voiceToken.isBlank())CFG.voiceToken=java.util.UUID.randomUUID().toString();CFG.save();say("Voice "+(CFG.voiceEnabled?"enabled; configure companion token.":"disabled."));});

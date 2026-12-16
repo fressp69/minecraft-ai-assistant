@@ -58,7 +58,7 @@ public final class AssistantClient implements ClientModInitializer {
         });
     }
     static boolean connected(){return MC.world!=null&&MC.player!=null;}
-    static boolean allowed(){return connected()&&(MC.isInSingleplayer()||CFG.allowedServers.contains(scope));}
+    static boolean allowed(){return connected()&&!scope.isBlank()&&(MC.isInSingleplayer()||CFG.allowedServers.contains(scope));}
     static String serverScope(){
         if(MC.getCurrentServerEntry()!=null)return "server:"+MC.getCurrentServerEntry().address.toLowerCase(Locale.ROOT);
         if(MC.getServer()!=null)return "local:"+MC.getServer().getSavePath(net.minecraft.util.WorldSavePath.ROOT).toAbsolutePath().normalize();
@@ -72,6 +72,7 @@ public final class AssistantClient implements ClientModInitializer {
             lastAlertKey="";lastAlert=0;VOICE.reset();
         }
         if(!connected())return;
+        String actualScope=serverScope();if(!actualScope.equals(scope)){scope=actualScope;clear();hazards=false;choices=List.of();VOICE.reset();}
         VOICE.tick();
         if(!allowed()){entityTargets=List.of();SCAN.clear();return;}
         ticks++;
@@ -87,7 +88,7 @@ public final class AssistantClient implements ClientModInitializer {
         for(Entity e:MC.world.getEntities()){
             if(e==MC.player||!e.isAlive()||e.isInvisibleTo(MC.player)||!inRange(e.getBlockPos()))continue;
             String type=Registries.ENTITY_TYPE.getId(e.getType()).toString();
-            if((players&&e instanceof PlayerEntity)||(hostile&&e instanceof HostileEntity)||(!entityFilter.isEmpty()&&(type.equals(entityFilter)||e.getName().getString().equalsIgnoreCase(entityFilter))))found.add(e);
+            if((players&&e instanceof PlayerEntity)||(hostile&&e instanceof HostileEntity)||(!entityFilter.isEmpty()&&(type.equals(entityFilter)||e.getName().getString().equalsIgnoreCase(entityFilter.replaceFirst("^minecraft:","")))))found.add(e);
         }
         found.sort(Comparator.comparingDouble(e->e.squaredDistanceTo(MC.player)));
         entityTargets=List.copyOf(found.subList(0,Math.min(256,found.size())));
@@ -122,6 +123,7 @@ public final class AssistantClient implements ClientModInitializer {
         setAlly(uuid,name,choiceAlly);
     }
     static void setAlly(UUID id,String name,boolean ally){
+        if(scope.isBlank()){say("World identity not available.");return;}
         var list=CFG.allies.computeIfAbsent(scope,k->new HashSet<>());
         if(ally)list.add(id.toString());else list.remove(id.toString());
         CFG.save();say(name+" is now "+(ally?"an ally.":"unknown."));
@@ -139,14 +141,21 @@ public final class AssistantClient implements ClientModInitializer {
         var matcher=java.util.regex.Pattern.compile("(?i)^(?:add|mark|track)\\s+(\\S+)\\s+(?:to (?:our|my|the) allies(?: list)?|as (?:an )?ally|ally|unknown|as unknown)$").matcher(s);
         if(matcher.matches()){relationship(matcher.group(1),!q.endsWith("unknown"));return;}
         if(q.equals("stop tracking")||q.equals("disable highlighting")){clear();say("Tracking stopped.");return;}
-        if(q.equals("hazards off")){hazards=false;hazardMessage="";say("Hazards disabled.");return;}
+        if(q.equals("hazards off")){hazards=false;hazardMessage="";SCAN.clear();say("Hazards disabled.");return;}
         if(!requireAllowed())return;
         if(q.equals("hazards on")){hazards=true;say("Hazard detection enabled.");return;}
         if(q.equals("highlight players")){players=true;say("Tracking players.");return;}
         if(q.equals("highlight hostile mobs")){hostile=true;say("Tracking hostile mobs.");return;}
-        if(q.startsWith("highlight entity ")){entityFilter=normalize(q.substring(17));say("Tracking "+entityFilter);return;}
+        if(q.startsWith("highlight entity ")){entityFilter=normalize(q.substring(17));refreshEntities();say("Tracking "+entityFilter);return;}
         if(q.startsWith("highlight block ")){var id=Identifier.tryParse(normalize(q.substring(16)));if(id==null||!Registries.BLOCK.containsId(id)){say("Unknown block.");return;}blockFilter=id.toString();SCAN.clear();say("Tracking "+blockFilter);return;}
         if(q.startsWith("locate structure ")){SeedLocator.search(q.substring(17),MC);return;}
+        if(q.startsWith("locate biome ")){BiomeLocator.search(q.substring(13),MC);return;}
+        if(q.equals("show players")){say("Online players: "+String.join(", ",names().keySet()));return;}
+        if(q.equals("list allies")){say("Online allies: "+names().entrySet().stream().filter(e->CFG.allies.getOrDefault(scope,Set.of()).contains(e.getValue().toString())).map(Map.Entry::getKey).sorted().reduce((x,y)->x+", "+y).orElse("None"));return;}
+        if(q.equals("hide players")){players=false;refreshEntities();say("Player tracking off.");return;}
+        if(q.equals("hide hostile mobs")){hostile=false;refreshEntities();say("Hostile tracking off.");return;}
+        if(q.equals("stop block tracking")){blockFilter="";SCAN.clear();say("Block tracking stopped.");return;}
+        if(q.equals("stop entity tracking")){players=false;hostile=false;entityFilter="";entityTargets=List.of();say("Entity tracking stopped.");return;}
         say("Try highlight entity, highlight block, locate structure, hazards on, or add a player to our allies.");
     }
     static String normalize(String s){String a=s.trim().replace(' ','_');return a.contains(":")?a:"minecraft:"+a;}
@@ -163,7 +172,7 @@ public final class AssistantClient implements ClientModInitializer {
                 int col=e instanceof PlayerEntity?(ally(e)?0xff55ff88:0xffeeeeee):e instanceof HostileEntity?0xffff6666:0xff55ddff;
                 MarkerRenderer.box(c,e.getBoundingBox(),col);
             }
-            for(BlockPos p:SCAN.matches())if(inRange(p))MarkerRenderer.box(c,new Box(p),0xff55ddff);
+            for(BlockPos p:SCAN.matches())if(inRange(p)&&Registries.BLOCK.getId(MC.world.getBlockState(p).getBlock()).toString().equals(blockFilter))MarkerRenderer.box(c,new Box(p),0xff55ddff);
             if(hazards)for(var h:SCAN.lastHazards())if(inRange(h.pos()))MarkerRenderer.box(c,new Box(h.pos()),0xffffaa33);
         }
         int x=Math.max(4,Math.min(c.getScaledWindowWidth()-120,(int)(CFG.hudX*c.getScaledWindowWidth())));
@@ -173,7 +182,7 @@ public final class AssistantClient implements ClientModInitializer {
             c.drawTextWithShadow(MC.textRenderer,"SMP ASSISTANT",x,y,0xff75dfff);
             c.drawTextWithShadow(MC.textRenderer,"Entities "+entityTargets.size()+" | Blocks "+SCAN.matches().size(),x,y+11,0xffdddddd);
         }
-        if(System.currentTimeMillis()<messageUntil)c.drawTextWithShadow(MC.textRenderer,MC.textRenderer.trimToWidth(message,c.getScaledWindowWidth()-12),6,c.getScaledWindowHeight()-58,0xffeeeeee);
-        if(!hazardMessage.isEmpty()&&hazards&&allowed())c.drawTextWithShadow(MC.textRenderer,MC.textRenderer.trimToWidth(hazardMessage,c.getScaledWindowWidth()-12),6,8,0xffffaa33);
+        if(System.currentTimeMillis()<messageUntil){int sx=HudEditor.x(CFG.subtitleX,c.getScaledWindowWidth(),160),sy=HudEditor.y(CFG.subtitleY,c.getScaledWindowHeight(),12);c.drawTextWithShadow(MC.textRenderer,MC.textRenderer.trimToWidth(message,c.getScaledWindowWidth()-sx-4),sx,sy,0xffeeeeee);}
+        if(!hazardMessage.isEmpty()&&hazards&&allowed()){int hx=HudEditor.x(CFG.hazardX,c.getScaledWindowWidth(),160),hy=HudEditor.y(CFG.hazardY,c.getScaledWindowHeight(),12);c.drawTextWithShadow(MC.textRenderer,MC.textRenderer.trimToWidth(hazardMessage,c.getScaledWindowWidth()-hx-4),hx,hy,0xffffaa33);}
     }
 }
