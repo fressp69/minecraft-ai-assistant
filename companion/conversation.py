@@ -59,6 +59,8 @@ def respond(text,history,backend="none",model=""):
             if target and target[1].replace("minecraft:","").replace("_"," ").casefold() not in text.replace("_"," ").casefold():cmd=""
             if cmd:return result("",command=cmd)
         answer=obj.get("answer") or "Would you like me to search?"
+        if re.search(r"(?is)\bcraft(?:ing)?\b.{0,160}\b(?:need|require|ingredients|pattern|grid|table|saplings|ingots|planks)\b",answer):
+            return result("For exact crafting instructions, ask 'How do I craft [item]?' so I can use the verified vanilla recipe data.")
         if offer:
             target=re.fullmatch(r"locate (?:structure|biome|natural block) (.+)",offer)
             if not target or target[1].replace("minecraft:","").replace("_"," ").casefold() not in text.replace("_"," ").casefold():offer=""

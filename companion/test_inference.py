@@ -114,4 +114,11 @@ class InferenceTests(unittest.TestCase):
         call.return_value=json.dumps({"answer":"Maybe gravity would win.","offer":"locate biome Cold"})
         self.assertFalse(respond("Would Z4 quick drop?",[],"ollama","test")["offer"])
 
+    @patch("conversation.chat")
+    def test_unsolicited_generated_recipe_is_suppressed(self, call):
+        call.return_value=json.dumps({"answer":"To craft a cherry grove, you need 12 saplings in a 3x3 pattern."})
+        r=respond("What about a cherry grove?",[],"ollama","test")
+        self.assertNotIn("12",r['answer'])
+        self.assertIn("verified vanilla recipe data",r['answer'])
+
 if __name__=="__main__":unittest.main()
