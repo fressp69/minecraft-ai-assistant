@@ -15,7 +15,8 @@ final class AssistantScreen extends Screen {
     private int left,top,panel,heightPanel,navWidth,bodyX,bodyWidth;
     private int playerOffset;
     private TextFieldWidget input;
-    AssistantScreen(){super(Text.literal("SMP Assistant"));}
+    AssistantScreen(){this("OVERVIEW");}
+    AssistantScreen(String name){super(Text.literal("SMP Assistant"));page=Page.valueOf(name);}
     private void button(String label,int x,int y,int w,Runnable run){
         addDrawableChild(ButtonWidget.builder(Text.literal(label),b->{run.run();}).dimensions(x,y,Math.max(18,w),20).build());
     }
@@ -86,6 +87,7 @@ final class AssistantScreen extends Screen {
                 toggle("Local companion",CFG.voiceEnabled,y,()->{CFG.voiceEnabled=!CFG.voiceEnabled;if(CFG.voiceToken==null||CFG.voiceToken.isBlank())CFG.voiceToken=UUID.randomUUID().toString();CFG.save();});
                 row("Copy companion token",y+24,()->{if(CFG.voiceToken!=null&&!CFG.voiceToken.isBlank()){MC.keyboard.setClipboard(CFG.voiceToken);say("Companion token copied locally.");}else say("Enable companion first.");});
                 row("Test voice response",y+48,()->say("Minecraft assistant ready."));
+                row("Stop speech",y+72,VOICE::stopSpeech);
             }
             case HUD -> {
                 row("Edit HUD positions",y,()->MC.setScreen(new HudEditor(this)));
@@ -120,7 +122,7 @@ final class AssistantScreen extends Screen {
                 }
             }
             case HAZARDS -> {line(c,hazardMessage.isBlank()?"No current warning":hazardMessage,y+145,0xffffaa33);}
-            case VOICE -> {line(c,"Companion: "+VOICE.status(),y+78,ACCENT);line(c,"Local speech recognition; optional AI.",y+90,MUTED);line(c,"See repository setup for the companion.",y+102,MUTED);}
+            case VOICE -> {line(c,"Companion: "+VOICE.status(),y+102,ACCENT);line(c,"Local speech recognition; optional AI.",y+114,MUTED);line(c,"See repository setup for the companion.",y+126,MUTED);}
             case HUD -> {line(c,"Drag status, hazard and subtitle panels.",y+76,MUTED);}
         }
         super.render(c,mx,my,delta);

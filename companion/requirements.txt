@@ -5,3 +5,5 @@ pyttsx3>=2.98,<3
 edge-tts>=7,<8
 
 nbtlib>=2,<3
+
+onnxruntime>=1.20,<2

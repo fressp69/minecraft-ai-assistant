@@ -6,7 +6,7 @@ import urllib.request
 FIXED = {
     "open settings", "open assistant", "show my allies", "list allies", "show players",
     "highlight players", "highlight hostile mobs", "hide players", "hide hostile mobs",
-    "stop tracking", "disable highlighting", "stop block tracking", "stop entity tracking",
+    "stop speaking", "mute response", "stop tracking", "disable highlighting", "stop block tracking", "stop entity tracking",
     "hazards on", "hazards off", "cancel", "neither", "first", "second", "third",
     "the first one", "the second one", "the third one",
 }

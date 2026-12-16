@@ -3,6 +3,7 @@ import argparse, asyncio, collections, hmac, http.server, json, os, queue, re, t
 from urllib.parse import urlparse
 from router import route
 from vanilla_locator import locate
+from speaker import Speaker
 BACKEND="none"
 MODEL=""
 
@@ -12,6 +13,8 @@ REPLIES = queue.Queue(maxsize=16)
 SPEAKING = threading.Event()
 LISTENING = threading.Event()
 PENDING = threading.Event()
+FOLLOWUP_UNTIL = 0.0
+STOP_SPEECH = threading.Event()
 
 class Handler(http.server.BaseHTTPRequestHandler):
     def authorized(self):
@@ -26,12 +29,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except queue.Empty: text=""
         self.send_json({"text":text,"state":"speaking" if SPEAKING.is_set() else "thinking" if PENDING.is_set() else "listening" if LISTENING.is_set() else "idle"})
     def do_POST(self):
+        global FOLLOWUP_UNTIL
         if not self.authorized(): return self.send_json({},403)
-        if self.path not in ("/reply","/interpret","/locate"): return self.send_json({},404)
+        if self.path not in ("/reply","/interpret","/locate","/stop"): return self.send_json({},404)
         try:
             length=int(self.headers.get("Content-Length","0"))
             if not 0<length<=4096: return self.send_json({},400)
             body=json.loads(self.rfile.read(length))
+            if self.path=="/stop":
+                STOP_SPEECH.set()
+                while True:
+                    try:REPLIES.get_nowait()
+                    except queue.Empty:break
+                return self.send_json({"ok":True})
             if self.path=="/locate":
                 try: return self.send_json({"text":locate(body)})
                 except Exception as exc: return self.send_json({"text":"Vanilla prediction failed: "+str(exc)[:160]})
@@ -40,33 +50,49 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if self.path=="/interpret":
                 return self.send_json({"text":route(text[:200],BACKEND,MODEL)})
             REPLIES.put_nowait(text); PENDING.clear()
+            FOLLOWUP_UNTIL=time.monotonic()+40 if body.get("confirm") is True else 0.0
         except (ValueError,KeyError,TypeError,queue.Full): return self.send_json({},400)
         self.send_json({"ok":True})
     def log_message(self,*args): pass
 
+def sentences(text):
+    # Keep decimal values and coordinates intact; split on sentence boundaries.
+    return [part.strip() for part in re.split(r"(?<=[.!?])\s+(?=[A-Z])",text) if part.strip()]
+
 def speech_worker(online, voice):
-    import pyttsx3
-    engine=pyttsx3.init()
+    engine=None
+    if not online:
+        try:
+            import pyttsx3
+            engine=pyttsx3.init()
+        except Exception as exc:print("Offline TTS unavailable:",exc,flush=True)
     while True:
         text=REPLIES.get()
-        SPEAKING.set()
+        STOP_SPEECH.clear();SPEAKING.set()
         try:
             print("Assistant:",text,flush=True)
-            # Offline speech is the default. Edge TTS is explicit opt-in.
-            if online:
-                import edge_tts
-                import subprocess
-                with tempfile.TemporaryDirectory() as d:
-                    path=os.path.join(d,"speech.mp3")
-                    asyncio.run(edge_tts.Communicate(text,voice,rate="-6%",pitch="-12Hz").save(path))
-                    # ffplay must be installed separately; argv only, no shell.
-                    subprocess.run(["ffplay","-nodisp","-autoexit","-loglevel","error",path],check=True,timeout=40)
-            else:
-                engine.say(text);engine.runAndWait()
+            for part in sentences(text):
+                if STOP_SPEECH.is_set():break
+                if online:
+                    import edge_tts
+                    import subprocess
+                    # Each sentence is played as soon as its own synthesis completes.
+                    with tempfile.TemporaryDirectory() as d:
+                        path=os.path.join(d,"speech.mp3")
+                        asyncio.run(edge_tts.Communicate(part,voice,rate="-6%",pitch="-12Hz").save(path))
+                        proc=subprocess.Popen(["ffplay","-nodisp","-autoexit","-loglevel","error",path])
+                        until=time.monotonic()+45
+                        while proc.poll() is None and not STOP_SPEECH.is_set() and time.monotonic()<until:time.sleep(.05)
+                        if proc.poll() is None:proc.terminate()
+                        try:proc.wait(timeout=2)
+                        except subprocess.TimeoutExpired:proc.kill();proc.wait()
+                elif engine is not None:
+                    engine.say(part);engine.runAndWait()
         except Exception as exc: print("Speech failed:",exc,flush=True)
-        finally: SPEAKING.clear()
+        finally:SPEAKING.clear()
 
-def listen(wake):
+def listen(wake,speaker=None):
+    global FOLLOWUP_UNTIL
     import numpy as np
     import sounddevice as sd
     from faster_whisper import WhisperModel
@@ -88,11 +114,15 @@ def listen(wake):
             if SPEAKING.is_set() or PENDING.is_set():
                 frames.clear();command.clear();armed=False;LISTENING.clear();continue
             if not armed:
+                if FOLLOWUP_UNTIL>time.monotonic():
+                    armed=True;LISTENING.set();silence=0;command=[];FOLLOWUP_UNTIL=0.0
+                    command.append(a);continue
                 frames.append(a)
                 if len(frames)<20:continue
-                phrase=transcript(model,np.concatenate(frames));frames.clear()
+                clip=np.concatenate(frames)
+                phrase=transcript(model,clip);frames.clear()
                 match=re.search(r"\b"+re.escape(wake)+r"\b",phrase,re.I)
-                if not match:continue
+                if not match or (speaker is not None and not speaker.accepts(clip)):continue
                 remaining=phrase[match.end():].strip(" ,.!?")
                 if remaining:
                     try:REQUESTS.put_nowait(route(remaining[:200],BACKEND,MODEL));PENDING.set();pending_since=time.monotonic()
@@ -102,20 +132,26 @@ def listen(wake):
             command.append(a)
             silence=silence+1 if float(np.sqrt(np.mean(a*a)))<0.008 else 0
             if len(command)>=80 or (len(command)>=10 and silence>=8):
-                text=transcript(stt,np.concatenate(command));command=[];armed=False;LISTENING.clear();frames.clear()
+                clip=np.concatenate(command)
+                text=transcript(stt,clip) if speaker is None or speaker.accepts(clip) else ""
+                command=[];armed=False;LISTENING.clear();frames.clear()
                 if text:
                     try:REQUESTS.put_nowait(route(text.strip(" .!?")[:200],BACKEND,MODEL));PENDING.set();pending_since=time.monotonic()
                     except queue.Full:pass
 
 def main():
     global BACKEND,MODEL
-    p=argparse.ArgumentParser();p.add_argument("--wake",default="assistant");p.add_argument("--edge-tts",action="store_true");p.add_argument("--voice",default="en-US-ChristopherNeural");p.add_argument("--backend",choices=("none","ollama","omniroute"),default="none");p.add_argument("--model",default="");args=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument("--wake",default="assistant");p.add_argument("--edge-tts",action="store_true");p.add_argument("--voice",default="en-US-ChristopherNeural");p.add_argument("--backend",choices=("none","ollama","omniroute"),default="none");p.add_argument("--model",default="");p.add_argument("--speaker-model");p.add_argument("--speaker-profile",default="speaker-owner.npy");p.add_argument("--speaker-threshold",type=float,default=.45);p.add_argument("--enroll-voice",action="store_true");args=p.parse_args()
     BACKEND,MODEL=args.backend,args.model
+    if not 0<args.speaker_threshold<1:p.error("Speaker threshold must be between 0 and 1.")
+    if args.enroll_voice and not args.speaker_model:p.error("--speaker-model required for enrollment")
+    speaker=Speaker(args.speaker_model,args.speaker_profile,args.speaker_threshold,args.enroll_voice) if args.speaker_model else None
+    if args.enroll_voice:speaker.enroll();return
     if len(TOKEN)<24: p.error("Set SMP_ASSISTANT_TOKEN to the token in Minecraft config/smpassistant.json.")
     server=http.server.ThreadingHTTPServer(("127.0.0.1",8766),Handler)
     threading.Thread(target=server.serve_forever,daemon=True).start()
     threading.Thread(target=speech_worker,args=(args.edge_tts,args.voice),daemon=True).start()
-    try:listen(args.wake)
+    try:listen(args.wake,speaker)
     finally:server.shutdown()
 
 if __name__=="__main__": main()

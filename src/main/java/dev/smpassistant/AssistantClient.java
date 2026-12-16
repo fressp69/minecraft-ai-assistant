@@ -140,7 +140,8 @@ public final class AssistantClient implements ClientModInitializer {
     static void request(String raw){request(raw,true);}
     static void request(String raw,boolean allowInterpret){
         String s=raw.trim().replaceFirst("[.!?]+$","");String q=s.toLowerCase(Locale.ROOT);
-        if(q.equals("open settings")||q.equals("open assistant")||q.equals("show my allies")){MC.setScreen(new AssistantScreen());say("Assistant opened.");return;}
+        if(q.equals("stop speaking")||q.equals("mute response")){VOICE.stopSpeech();return;}
+        if(q.equals("open settings")||q.equals("open assistant")||q.equals("show my allies")){MC.setScreen(new AssistantScreen(q.equals("show my allies")?"PLAYERS":"OVERVIEW"));say("Assistant opened.");return;}
         if(q.startsWith("confirm ")){confirm(s.substring(8).trim());return;}
         if(!choices.isEmpty()&&System.currentTimeMillis()<=choiceExpiry){
             String normalized=s.replaceFirst("(?i)^the ","").replaceFirst("(?i) one$","");

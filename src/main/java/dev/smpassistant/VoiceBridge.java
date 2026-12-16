@@ -38,8 +38,11 @@ final class VoiceBridge {
             }catch(Exception ex){AssistantClient.say("Voice/AI companion unavailable.");}
         }));return true;
     }
+    void stopSpeech(){
+        if(enabled())http.sendAsync(req("/stop").header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString("{}")).build(),HttpResponse.BodyHandlers.discarding()).exceptionally(e->null);
+    }
     void reply(String s){
         if(!enabled())return;
-        http.sendAsync(req("/reply").header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(gson.toJson(java.util.Map.of("text",s)))).build(),HttpResponse.BodyHandlers.discarding()).exceptionally(e->null);
+        http.sendAsync(req("/reply").header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(gson.toJson(java.util.Map.of("text",s,"confirm",!AssistantClient.choices.isEmpty())))).build(),HttpResponse.BodyHandlers.discarding()).exceptionally(e->null);
     }
 }
