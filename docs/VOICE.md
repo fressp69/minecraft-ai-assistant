@@ -4,3 +4,6 @@ Optional local speaker verification uses a separately obtained WeSpeaker VoxCele
 The companion accepts follow-up speech after username ambiguity prompts; the actual pending candidate list stays in Java and expires. Sentence-chunk TTS is available; online playback can be interrupted using Stop speech, while offline SAPI/pyttsx3 stops between sentences. Local wake/STT may download model weights at first setup. Optional Edge TTS sends response text to its service. Microphone and actual device behavior have not been tested.
 
 Default wake words: Protocol or Ultron. Override with --wake "Protocol" or --wake "Protocol|Ultron". Re-export the updated scripts using the Voice tab; this version uses config/smpassistant-companion-v2 to avoid silently overwriting earlier edited files.
+
+## Prompt
+Export v3 scripts. Start assistant.py --text-only --backend ollama --model YOUR_MODEL for text without a microphone, or omit --text-only for voice. OmniRoute may send prompts and recent history to its configured provider. General answers are model-generated, not verified against a live recipe registry or wiki. Offline help includes grindstone and iron farm examples. Optional wiki article links appear in local Minecraft chat. Locator offers require yes/no and SMP permission. History is bounded and resets on world changes.

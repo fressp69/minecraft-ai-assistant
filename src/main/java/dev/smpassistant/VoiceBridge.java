@@ -22,20 +22,23 @@ final class VoiceBridge {
         http.sendAsync(req("/request").GET().build(),HttpResponse.BodyHandlers.ofString()).whenComplete((r,e)->AssistantClient.MC.execute(()->{
             if(epoch!=generation)return;polling=false;
             if(!enabled()||!AssistantClient.connected()||e!=null||r.statusCode()!=200){state="offline";return;}
-            try{var o=JsonParser.parseString(r.body()).getAsJsonObject();state=o.has("state")?o.get("state").getAsString():"idle";String s=o.get("text").getAsString();if(!s.isBlank()&&s.length()<=200)AssistantClient.request(s,false);}catch(Exception ignored){}
+            try{var o=JsonParser.parseString(r.body()).getAsJsonObject();state=o.has("state")?o.get("state").getAsString():"idle";String s=o.get("text").getAsString();if(!s.isBlank()&&s.length()<=1000)Conversation.submit(s,true);}catch(Exception ignored){}
         }));
     }
-    boolean interpret(String s){
-        if(!enabled()||interpreting||s.length()>200)return false;
+    boolean converse(String s,boolean speak){
+        if(!enabled()||s.length()>1000)return false;
+        if(interpreting){Conversation.confirmation("I'm still processing the previous request.");return true;}
         interpreting=true;long epoch=generation;
-        http.sendAsync(req("/interpret").timeout(Duration.ofSeconds(22)).header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(gson.toJson(java.util.Map.of("text",s)))).build(),HttpResponse.BodyHandlers.ofString())
+        http.sendAsync(req("/chat").timeout(Duration.ofSeconds(42)).header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(gson.toJson(java.util.Map.of("text",s,"history",Conversation.context())))).build(),HttpResponse.BodyHandlers.ofString())
         .whenComplete((r,e)->AssistantClient.MC.execute(()->{
             if(epoch!=generation)return;interpreting=false;
             if(!enabled()||!AssistantClient.connected())return;
             try{if(e!=null||r.statusCode()!=200)throw new IllegalStateException();
-                String result=JsonParser.parseString(r.body()).getAsJsonObject().get("text").getAsString();
-                AssistantClient.request(result,false);
-            }catch(Exception ex){AssistantClient.say("Voice/AI companion unavailable.");}
+                var obj=JsonParser.parseString(r.body()).getAsJsonObject();
+                String command=obj.get("command").getAsString();
+                if(!command.isBlank()&&command.length()<=200){AssistantClient.request(command,false,speak);return;}
+                Conversation.answer(obj.get("answer").getAsString(),obj.get("wiki").getAsString(),obj.get("offer").getAsString(),speak);
+            }catch(Exception ex){Conversation.confirmation("Conversation companion unavailable. Export the latest scripts and check the connection.");}
         }));return true;
     }
     void stopSpeech(){

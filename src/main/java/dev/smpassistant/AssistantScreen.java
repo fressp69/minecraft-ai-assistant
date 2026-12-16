@@ -18,15 +18,15 @@ import static dev.smpassistant.GuiFx.*;
 
 /** Independently implemented, based on the approved 640x360 editable atlas. */
 final class AssistantScreen extends Screen {
-    private enum Page { OVERVIEW, ENTITIES, BLOCKS, LOCATOR, PLAYERS, HAZARDS, VOICE, HUD }
+    private enum Page { OVERVIEW, ENTITIES, BLOCKS, LOCATOR, PLAYERS, HAZARDS, VOICE, HUD, PROMPT }
     private record Control(int x,int y,int w,int h,String label,Runnable action,BooleanSupplier toggle,boolean tab,boolean selected,int icon){
         boolean hit(double mx,double my){return mx>=x&&mx<x+w&&my>=y&&my<y+h;}
     }
     private record Field(int x,int y,int w,int h,TextFieldWidget widget){}
     private record Line(int x,int y,int w,int color,Supplier<String> text){}
     private record Box(int x,int y,int w,int h){}
-    private static final String[] TAB_NAMES={"Overview","Entities","Blocks","Locator","Players","Hazards","Voice","HUD"};
-    private static final Item[] ICONS={Items.COMPASS,Items.SPYGLASS,Items.GRASS_BLOCK,Items.MAP,Items.PLAYER_HEAD,Items.TNT,Items.NOTE_BLOCK,Items.PAINTING};
+    private static final String[] TAB_NAMES={"Overview","Entities","Blocks","Locator","Players","Hazards","Voice","HUD","Prompt"};
+    private static final Item[] ICONS={Items.COMPASS,Items.SPYGLASS,Items.GRASS_BLOCK,Items.MAP,Items.PLAYER_HEAD,Items.TNT,Items.NOTE_BLOCK,Items.PAINTING,Items.WRITABLE_BOOK};
     private final List<Control> tabs=new ArrayList<>(), controls=new ArrayList<>();
     private final List<Field> fields=new ArrayList<>();
     private final List<Line> lines=new ArrayList<>();
@@ -38,7 +38,7 @@ final class AssistantScreen extends Screen {
     private Field focus;
     private Control hovered;
     private long opened=System.nanoTime(), transition, closing, lastFrame;
-    private int phase,playerOffset,choiceOffset;
+    private int phase,playerOffset,choiceOffset,promptScroll,promptRevision=-1;
     private boolean openSoundPlayed;
     private float scale=1, originX,originY;
     AssistantScreen(){this("OVERVIEW");}
@@ -61,7 +61,7 @@ final class AssistantScreen extends Screen {
     }
     private void field(String id,int x,int y,int w,String initial,String placeholder){
         var f=new TextFieldWidget(textRenderer,x+5,y,w-10,20,Text.literal(placeholder));
-        f.setMaxLength(200);f.setDrawsBackground(false);f.setEditableColor(INK);f.setPlaceholder(Text.literal(placeholder));
+        f.setMaxLength(id.equals("prompt")?1000:200);f.setDrawsBackground(false);f.setEditableColor(INK);f.setPlaceholder(Text.literal(placeholder));
         f.setText(drafts.getOrDefault(page,Map.of()).getOrDefault(id,initial));
         var ff=new Field(x,y,w,20,f);fields.add(ff);fieldIds.put(id,ff);
     }
@@ -72,7 +72,7 @@ final class AssistantScreen extends Screen {
     private void heading(String s,int y){line(80,y,480,s,GOLD);}
     private void build(){
         tabs.clear();controls.clear();fields.clear();fieldIds.clear();lines.clear();boxes.clear();focus=null;hovered=null;hoverAmounts.clear();
-        for(int i=0;i<8;i++){Page p=Page.values()[i];tabs.add(new Control(77+61*i,78,58,19,TAB_NAMES[i],()->switchTo(p),null,true,page==p,i));}
+        for(int i=0;i<9;i++){Page p=Page.values()[i];tabs.add(new Control(77+54*i,78,51,19,TAB_NAMES[i],()->switchTo(p),null,true,page==p,i));}
         switch(page){
             case OVERVIEW -> {
                 heading("REQUEST",109);field("request",80,123,480,"","Type a request...");
@@ -143,6 +143,12 @@ final class AssistantScreen extends Screen {
                 line(90,233,450,"2. Set the companion token and launch assistant.py.",MUTED);
                 line(90,246,450,"3. Say \"Protocol\" or \"Ultron\" followed by your request.",MUTED);
             }
+            case PROMPT -> {
+                heading("TALK TO ULTRON",109);box(80,123,480,120);
+                field("prompt",80,250,395,"","Ask anything about Minecraft...");
+                button(485,250,75,"ENTER",this::submitPrompt);
+                line(80,282,365,"Scroll conversation  /  Wiki links in local chat",MUTED);
+            }
             case HUD -> {
                 heading("HUD POSITIONING",109);
                 button(80,124,480,"Edit HUD positions",()->{remember();MC.setScreen(new HudEditor(this));});
@@ -154,6 +160,7 @@ final class AssistantScreen extends Screen {
         }
         controls.add(new Control(459,282,101,19,"Done",this::close,null,false,false,-1));
     }
+    private void submitPrompt(){String q=val("prompt");if(q.isBlank())return;fieldIds.get("prompt").widget.setText("");promptScroll=0;Conversation.submit(q,false);}
     private void transform(){scale=Math.min(1f,Math.min(width/640f,height/360f));originX=(width-640*scale)/2;originY=(height-360*scale)/2;}
     private double lx(double x){return (x-originX)/scale;}
     private double ly(double y){return (y-originY)/scale;}
@@ -221,6 +228,16 @@ final class AssistantScreen extends Screen {
         }
         var current=currentControls();
         for(var b:current)paintControl(c,b,ba,x,y,dt);
+        if(page==Page.PROMPT){
+            if(promptRevision!=Conversation.revision){promptScroll=0;promptRevision=Conversation.revision;}
+            var rows=new ArrayList<net.minecraft.text.OrderedText>();var colors=new ArrayList<Integer>();
+            for(var turn:Conversation.history){int color=turn.role().equals("user")?BLUE:INK;
+                for(var row:textRenderer.wrapLines(Text.literal((turn.role().equals("user")?"You: ":"Ultron: ")+turn.content()),458)){rows.add(row);colors.add(color);}}
+            int visible=10;promptScroll=Math.min(promptScroll,Math.max(0,rows.size()-visible));int end=Math.max(0,rows.size()-promptScroll),start=Math.max(0,end-visible);
+            for(int i=start;i<end;i++)if(ba>.04f)c.drawTextWithShadow(textRenderer,rows.get(i),90,129+(i-start)*11,alpha(colors.get(i),ba));
+            if(rows.isEmpty())text(c,"Ask about recipes, farms, mechanics, or just say hello.",90,130,458,MUTED,ba,false);
+            if(VOICE.status().equals("thinking"))text(c,"Ultron is thinking...",90,232,458,GOLD,ba,false);
+        }
         if(page==Page.LOCATOR){
             int yy=227;
             for(var line:textRenderer.wrapLines(Text.literal(locatorResult),450)){
@@ -265,7 +282,9 @@ final class AssistantScreen extends Screen {
         if(focus!=null&&ready()){focus.widget.mouseDragged(new Click(lx(click.x()),ly(click.y()),click.buttonInfo()),dx/scale,dy/scale);return true;}return false;
     }
     @Override public boolean mouseScrolled(double x,double y,double horizontal,double vertical){
-        if(page!=Page.PLAYERS||!ready())return false;
+        if(!ready())return false;
+        if(page==Page.PROMPT){if(ly(y)>=123&&ly(y)<=243){promptScroll=Math.max(0,promptScroll+(vertical>0?3:-3));return true;}return false;}
+        if(page!=Page.PLAYERS)return false;
         double yy=ly(y);int sign=vertical>0?-1:1;
         if(yy>=150&&yy<190&&!choices.isEmpty())choiceOffset=Math.max(0,Math.min(((choiceNames.size()-1)/2)*2,choiceOffset+sign*2));
         else if(yy>=193&&yy<=271)playerOffset=Math.max(0,Math.min(Math.max(0,names().size()-4),playerOffset+sign));
@@ -285,6 +304,7 @@ final class AssistantScreen extends Screen {
             focus=fields.get((i+1)%fields.size());focus.widget.setFocused(true);return true;
         }
         if(focus!=null){
+            if(input.key()==GLFW.GLFW_KEY_ENTER&&page==Page.PROMPT){submitPrompt();return true;}
             if(input.key()==GLFW.GLFW_KEY_ENTER&&page==Page.OVERVIEW){request(val("request"));return true;}
             String before=focus.widget.getText();boolean result=focus.widget.keyPressed(input);
             if(!before.equals(focus.widget.getText()))GuiFx.type(focus.widget.getText().length());if(result)return true;

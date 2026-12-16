@@ -2,6 +2,7 @@
 import argparse, asyncio, collections, hmac, http.server, json, os, queue, re, tempfile, threading, time
 from urllib.parse import urlparse
 from router import route
+from conversation import respond
 from vanilla_locator import locate
 from speaker import Speaker
 BACKEND="none"
@@ -31,10 +32,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         global FOLLOWUP_UNTIL
         if not self.authorized(): return self.send_json({},403)
-        if self.path not in ("/reply","/interpret","/locate","/stop"): return self.send_json({},404)
+        if self.path not in ("/reply","/interpret","/locate","/stop","/chat"): return self.send_json({},404)
         try:
             length=int(self.headers.get("Content-Length","0"))
-            if not 0<length<=4096: return self.send_json({},400)
+            if not 0<length<=32768: return self.send_json({},400)
             body=json.loads(self.rfile.read(length))
             if self.path=="/stop":
                 STOP_SPEECH.set()
@@ -47,6 +48,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 except Exception as exc: return self.send_json({"text":"Vanilla prediction failed: "+str(exc)[:160]})
             text=body["text"]
             if not isinstance(text,str) or len(text)>1000: return self.send_json({},400)
+            if self.path=="/chat":
+                history=body.get("history",[])
+                if not isinstance(history,list):return self.send_json({},400)
+                return self.send_json(respond(text,history,BACKEND,MODEL))
             if self.path=="/interpret":
                 return self.send_json({"text":route(text[:200],BACKEND,MODEL)})
             REPLIES.put_nowait(text); PENDING.clear()
@@ -128,7 +133,7 @@ def listen(wake,speaker=None):
                 if not match or (speaker is not None and not speaker.accepts(clip)):continue
                 remaining=phrase[match.end():].strip(" ,.!?")
                 if remaining:
-                    try:REQUESTS.put_nowait(route(remaining[:200],BACKEND,MODEL));PENDING.set();pending_since=time.monotonic()
+                    try:REQUESTS.put_nowait(remaining[:1000]);PENDING.set();pending_since=time.monotonic()
                     except queue.Full:pass
                     continue
                 armed=True;LISTENING.set();silence=0;command=[];continue
@@ -139,12 +144,12 @@ def listen(wake,speaker=None):
                 text=transcript(stt,clip) if speaker is None or speaker.accepts(clip) else ""
                 command=[];armed=False;LISTENING.clear();frames.clear()
                 if text:
-                    try:REQUESTS.put_nowait(route(text.strip(" .!?")[:200],BACKEND,MODEL));PENDING.set();pending_since=time.monotonic()
+                    try:REQUESTS.put_nowait(text.strip(" .!?")[:1000]);PENDING.set();pending_since=time.monotonic()
                     except queue.Full:pass
 
 def main():
     global BACKEND,MODEL
-    p=argparse.ArgumentParser();p.add_argument("--wake",default="Protocol|Ultron",help="Wake words separated by |");p.add_argument("--edge-tts",action="store_true");p.add_argument("--voice",default="en-US-ChristopherNeural");p.add_argument("--backend",choices=("none","ollama","omniroute"),default="none");p.add_argument("--model",default="");p.add_argument("--speaker-model");p.add_argument("--speaker-profile",default="speaker-owner.npy");p.add_argument("--speaker-threshold",type=float,default=.45);p.add_argument("--enroll-voice",action="store_true");args=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument("--text-only",action="store_true");p.add_argument("--wake",default="Protocol|Ultron",help="Wake words separated by |");p.add_argument("--edge-tts",action="store_true");p.add_argument("--voice",default="en-US-ChristopherNeural");p.add_argument("--backend",choices=("none","ollama","omniroute"),default="none");p.add_argument("--model",default="");p.add_argument("--speaker-model");p.add_argument("--speaker-profile",default="speaker-owner.npy");p.add_argument("--speaker-threshold",type=float,default=.45);p.add_argument("--enroll-voice",action="store_true");args=p.parse_args()
     BACKEND,MODEL=args.backend,args.model
     if not 0<args.speaker_threshold<1:p.error("Speaker threshold must be between 0 and 1.")
     if args.enroll_voice and not args.speaker_model:p.error("--speaker-model required for enrollment")
@@ -153,6 +158,12 @@ def main():
     if len(TOKEN)<24: p.error("Set SMP_ASSISTANT_TOKEN to the token in Minecraft config/smpassistant.json.")
     server=http.server.ThreadingHTTPServer(("127.0.0.1",8766),Handler)
     threading.Thread(target=server.serve_forever,daemon=True).start()
+    if args.text_only:
+        try:
+            while True:
+                try:REPLIES.get(timeout=1)
+                except queue.Empty:pass
+        except KeyboardInterrupt:server.shutdown();return
     threading.Thread(target=speech_worker,args=(args.edge_tts,args.voice),daemon=True).start()
     try:listen(args.wake,speaker)
     finally:server.shutdown()

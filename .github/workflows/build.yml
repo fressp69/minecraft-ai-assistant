@@ -24,7 +24,7 @@ jobs:
         with:
           gradle-version: '9.5.1'
       - name: Test Python intent routing
-        run: cd companion && python3 -m unittest test_router.py test_vanilla_locator.py test_voice.py && python3 -m py_compile assistant.py router.py vanilla_locator.py speaker.py
+        run: cd companion && python3 -m unittest test_router.py test_vanilla_locator.py test_voice.py test_conversation.py && python3 -m py_compile assistant.py router.py vanilla_locator.py speaker.py conversation.py
       - run: gradle clean build --no-daemon --stacktrace
       - name: Validate standalone remapped JAR
         run: |
