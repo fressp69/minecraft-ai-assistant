@@ -1,6 +1,9 @@
 """Local, opt-in voice companion. No arbitrary shell actions or cloud model calls."""
 import argparse, asyncio, collections, hmac, http.server, json, os, queue, re, tempfile, threading, time
 from urllib.parse import urlparse
+from router import route
+BACKEND="none"
+MODEL=""
 
 TOKEN = os.environ.get("SMP_ASSISTANT_TOKEN", "")
 REQUESTS = queue.Queue(maxsize=8)
@@ -22,12 +25,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_json({"text":text})
     def do_POST(self):
         if not self.authorized(): return self.send_json({},403)
-        if self.path!="/reply": return self.send_json({},404)
+        if self.path not in ("/reply","/interpret"): return self.send_json({},404)
         try:
             length=int(self.headers.get("Content-Length","0"))
             if not 0<length<=4096: return self.send_json({},400)
             text=json.loads(self.rfile.read(length))["text"]
             if not isinstance(text,str) or len(text)>1000: return self.send_json({},400)
+            if self.path=="/interpret":
+                return self.send_json({"text":route(text[:200],BACKEND,MODEL)})
             REPLIES.put_nowait(text); PENDING.clear()
         except (ValueError,KeyError,TypeError,queue.Full): return self.send_json({},400)
         self.send_json({"ok":True})
@@ -84,7 +89,7 @@ def listen(wake):
                 if not match:continue
                 remaining=phrase[match.end():].strip(" ,.!?")
                 if remaining:
-                    try:REQUESTS.put_nowait(remaining[:200]);PENDING.set();pending_since=time.monotonic()
+                    try:REQUESTS.put_nowait(route(remaining[:200],BACKEND,MODEL));PENDING.set();pending_since=time.monotonic()
                     except queue.Full:pass
                     continue
                 armed=True;silence=0;command=[];continue
@@ -93,11 +98,13 @@ def listen(wake):
             if len(command)>=80 or (len(command)>=10 and silence>=8):
                 text=transcript(stt,np.concatenate(command));command=[];armed=False;frames.clear()
                 if text:
-                    try:REQUESTS.put_nowait(text.strip(" .!?")[:200]);PENDING.set();pending_since=time.monotonic()
+                    try:REQUESTS.put_nowait(route(text.strip(" .!?")[:200],BACKEND,MODEL));PENDING.set();pending_since=time.monotonic()
                     except queue.Full:pass
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument("--wake",default="assistant");p.add_argument("--edge-tts",action="store_true");p.add_argument("--voice",default="en-US-ChristopherNeural");args=p.parse_args()
+    global BACKEND,MODEL
+    p=argparse.ArgumentParser();p.add_argument("--wake",default="assistant");p.add_argument("--edge-tts",action="store_true");p.add_argument("--voice",default="en-US-ChristopherNeural");p.add_argument("--backend",choices=("none","ollama","omniroute"),default="none");p.add_argument("--model",default="");args=p.parse_args()
+    BACKEND,MODEL=args.backend,args.model
     if len(TOKEN)<24: p.error("Set SMP_ASSISTANT_TOKEN to the token in Minecraft config/smpassistant.json.")
     server=http.server.ThreadingHTTPServer(("127.0.0.1",8766),Handler)
     threading.Thread(target=server.serve_forever,daemon=True).start()

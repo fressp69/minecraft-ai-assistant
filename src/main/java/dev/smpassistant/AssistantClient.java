@@ -130,7 +130,8 @@ public final class AssistantClient implements ClientModInitializer {
         CFG.save();say(name+" is now "+(ally?"an ally.":"unknown."));
     }
     static boolean ally(Entity e){return CFG.allies.getOrDefault(scope,Set.of()).contains(e.getUuidAsString());}
-    static void request(String raw){
+    static void request(String raw){request(raw,true);}
+    static void request(String raw,boolean allowInterpret){
         String s=raw.trim().replaceFirst("[.!?]+$","");String q=s.toLowerCase(Locale.ROOT);
         if(q.equals("open settings")||q.equals("open assistant")||q.equals("show my allies")){MC.setScreen(new AssistantScreen());say("Assistant opened.");return;}
         if(q.startsWith("confirm ")){confirm(s.substring(8).trim());return;}
@@ -157,7 +158,8 @@ public final class AssistantClient implements ClientModInitializer {
         if(q.equals("hide hostile mobs")){hostile=false;refreshEntities();say("Hostile tracking off.");return;}
         if(q.equals("stop block tracking")){blockFilter="";SCAN.clear();say("Block tracking stopped.");return;}
         if(q.equals("stop entity tracking")){players=false;hostile=false;entityFilter="";entityTargets=List.of();say("Entity tracking stopped.");return;}
-        say("Try highlight entity, highlight block, locate structure, hazards on, or add a player to our allies.");
+        if(allowInterpret&&VOICE.interpret(raw))return;
+        say("Try highlight entity, highlight block, locate structure, locate biome, hazards on, or add a player to our allies.");
     }
     static String normalize(String s){String a=s.trim().replace(' ','_');return a.contains(":")?a:"minecraft:"+a;}
     static void checkHazards(){
