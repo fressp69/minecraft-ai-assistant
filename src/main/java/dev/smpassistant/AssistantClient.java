@@ -1,0 +1,179 @@
+package dev.smpassistant;
+
+import com.mojang.brigadier.arguments.StringArgumentType;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.util.InputUtil;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.mob.HostileEntity;
+import net.minecraft.registry.Registries;
+import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.math.*;
+import net.minecraft.world.chunk.ChunkStatus;
+import org.lwjgl.glfw.GLFW;
+import java.util.*;
+import static net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.*;
+
+public final class AssistantClient implements ClientModInitializer {
+    static final MinecraftClient MC = MinecraftClient.getInstance();
+    static final Settings CFG = Settings.load();
+    static final ScanEngine SCAN = new ScanEngine();
+    static final VoiceBridge VOICE = new VoiceBridge();
+    static boolean players, hostile, hazards;
+    static String entityFilter="", blockFilter="";
+    static String message="Ready";
+    static String hazardMessage="";
+    static long messageUntil;
+    static String scope="";
+    static Object world;
+    static List<Entity> entityTargets=List.of();
+    static List<UUID> choices=List.of();
+    static List<String> choiceNames=List.of();
+    static boolean choiceAlly;
+    static long choiceExpiry;
+    static int ticks;
+    static long lastAlert;
+    static String lastAlertKey="";
+    static KeyBinding open, stop;
+    @Override public void onInitializeClient(){
+        var category=KeyBinding.Category.create(Identifier.of("smpassistant","controls"));
+        open=KeyBindingHelper.registerKeyBinding(new KeyBinding("key.smpassistant.open",InputUtil.Type.KEYSYM,GLFW.GLFW_KEY_J,category));
+        stop=KeyBindingHelper.registerKeyBinding(new KeyBinding("key.smpassistant.stop",InputUtil.Type.KEYSYM,GLFW.GLFW_KEY_O,category));
+        ClientTickEvents.END_CLIENT_TICK.register(AssistantClient::tick);
+        HudElementRegistry.addLast(Identifier.of("smpassistant","hud"),(context,counter)->render(context));
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher,access)->{
+            dispatcher.register(literal("track").then(argument("username",StringArgumentType.word())
+                .then(literal("ally").executes(c->{relationship(StringArgumentType.getString(c,"username"),true);return 1;}))
+                .then(literal("unknown").executes(c->{relationship(StringArgumentType.getString(c,"username"),false);return 1;}))));
+            dispatcher.register(literal("assistant").executes(c->{MC.setScreen(new AssistantScreen());return 1;})
+                .then(argument("request",StringArgumentType.greedyString()).executes(c->{request(StringArgumentType.getString(c,"request"));return 1;})));
+        });
+    }
+    static boolean connected(){return MC.world!=null&&MC.player!=null;}
+    static boolean allowed(){return connected()&&(MC.isInSingleplayer()||CFG.allowedServers.contains(scope));}
+    static String serverScope(){
+        if(MC.getCurrentServerEntry()!=null)return "server:"+MC.getCurrentServerEntry().address.toLowerCase(Locale.ROOT);
+        if(MC.getServer()!=null)return "local:"+MC.getServer().getSavePath(net.minecraft.util.WorldSavePath.ROOT).toAbsolutePath().normalize();
+        return "";
+    }
+    static void tick(MinecraftClient client){
+        while(open.wasPressed())if(connected())MC.setScreen(new AssistantScreen());
+        while(stop.wasPressed())clear();
+        if(world!=MC.world){
+            world=MC.world;scope=serverScope();clear();choices=List.of();choiceNames=List.of();hazards=false;
+            lastAlertKey="";lastAlert=0;VOICE.reset();
+        }
+        if(!connected())return;
+        VOICE.tick();
+        if(!allowed()){entityTargets=List.of();SCAN.clear();return;}
+        ticks++;
+        if(ticks%5==0)refreshEntities();
+        SCAN.tick(MC,blockFilter,hazards);
+        if(hazards&&ticks%10==0)checkHazards();
+    }
+    static void clear(){players=false;hostile=false;entityFilter="";blockFilter="";entityTargets=List.of();SCAN.clear();hazardMessage="";}
+    static void say(String text){message=text;messageUntil=System.currentTimeMillis()+12000;VOICE.reply(text);}
+    static boolean requireAllowed(){if(allowed())return true;say("Enable assistance for this permitted SMP in settings first.");return false;}
+    static void refreshEntities(){
+        ArrayList<Entity> found=new ArrayList<>();
+        for(Entity e:MC.world.getEntities()){
+            if(e==MC.player||!e.isAlive()||e.isInvisibleTo(MC.player)||!inRange(e.getBlockPos()))continue;
+            String type=Registries.ENTITY_TYPE.getId(e.getType()).toString();
+            if((players&&e instanceof PlayerEntity)||(hostile&&e instanceof HostileEntity)||(!entityFilter.isEmpty()&&(type.equals(entityFilter)||e.getName().getString().equalsIgnoreCase(entityFilter))))found.add(e);
+        }
+        found.sort(Comparator.comparingDouble(e->e.squaredDistanceTo(MC.player)));
+        entityTargets=List.copyOf(found.subList(0,Math.min(256,found.size())));
+    }
+    static boolean inRange(BlockPos p){
+        if(!connected())return false;
+        int r=MC.options.getClampedViewDistance();
+        var a=MC.player.getChunkPos();var b=new ChunkPos(p);
+        return Math.abs(a.x-b.x)<=r&&Math.abs(a.z-b.z)<=r&&MC.world.getChunkManager().getChunk(b.x,b.z,ChunkStatus.FULL,false)!=null;
+    }
+    static Map<String,UUID> names(){
+        Map<String,UUID> m=new LinkedHashMap<>();
+        if(MC.getNetworkHandler()!=null)for(var p:MC.getNetworkHandler().getListedPlayerListEntries())m.put(p.getProfile().name(),p.getProfile().id());
+        return m;
+    }
+    static void relationship(String name,boolean ally){
+        if(!connected()){say("Join a world first.");return;}
+        var roster=names();var options=Logic.candidates(name,roster.keySet());
+        if(options.isEmpty()){say("No matching online player.");return;}
+        if(options.size()==1&&options.getFirst().equalsIgnoreCase(name)){setAlly(roster.get(options.getFirst()),options.getFirst(),ally);return;}
+        choiceNames=options;choices=options.stream().map(roster::get).toList();choiceAlly=ally;choiceExpiry=System.currentTimeMillis()+60000;
+        say("Which player? "+String.join(", ",options)+". Say the number or exact name.");
+    }
+    static void confirm(String answer){
+        if(choices.isEmpty()||System.currentTimeMillis()>choiceExpiry){choices=List.of();say("No pending confirmation.");return;}
+        if(answer.equalsIgnoreCase("cancel")||answer.equalsIgnoreCase("neither")){choices=List.of();say("Cancelled.");return;}
+        int i=-1;try{i=Integer.parseInt(answer)-1;}catch(NumberFormatException ignored){}
+        if(i<0)for(int k=0;k<choiceNames.size();k++)if(choiceNames.get(k).equalsIgnoreCase(answer))i=k;
+        if(i<0||i>=choices.size()){say("Choose a listed player or cancel.");return;}
+        UUID uuid=choices.get(i);String name=choiceNames.get(i);choices=List.of();
+        if(!uuid.equals(names().get(name))){say("Player list changed. Please try again.");return;}
+        setAlly(uuid,name,choiceAlly);
+    }
+    static void setAlly(UUID id,String name,boolean ally){
+        var list=CFG.allies.computeIfAbsent(scope,k->new HashSet<>());
+        if(ally)list.add(id.toString());else list.remove(id.toString());
+        CFG.save();say(name+" is now "+(ally?"an ally.":"unknown."));
+    }
+    static boolean ally(Entity e){return CFG.allies.getOrDefault(scope,Set.of()).contains(e.getUuidAsString());}
+    static void request(String raw){
+        String s=raw.trim();String q=s.toLowerCase(Locale.ROOT);
+        if(q.equals("open settings")||q.equals("open assistant")||q.equals("show my allies")){MC.setScreen(new AssistantScreen());say("Assistant opened.");return;}
+        if(q.startsWith("confirm ")){confirm(s.substring(8).trim());return;}
+        if(!choices.isEmpty()&&System.currentTimeMillis()<=choiceExpiry){
+            String normalized=s.replaceFirst("(?i)^the ","").replaceFirst("(?i) one$","");
+            if(normalized.equalsIgnoreCase("first"))normalized="1";if(normalized.equalsIgnoreCase("second"))normalized="2";if(normalized.equalsIgnoreCase("third"))normalized="3";
+            if(normalized.matches("[0-9]+")||normalized.equalsIgnoreCase("cancel")||normalized.equalsIgnoreCase("neither")||choiceNames.stream().anyMatch(n->n.equalsIgnoreCase(s))){confirm(normalized);return;}
+        }
+        var matcher=java.util.regex.Pattern.compile("(?i)^(?:add|mark|track)\\s+(\\S+)\\s+(?:to (?:our|my|the) allies(?: list)?|as (?:an )?ally|ally|unknown|as unknown)$").matcher(s);
+        if(matcher.matches()){relationship(matcher.group(1),!q.endsWith("unknown"));return;}
+        if(q.equals("stop tracking")||q.equals("disable highlighting")){clear();say("Tracking stopped.");return;}
+        if(q.equals("hazards off")){hazards=false;hazardMessage="";say("Hazards disabled.");return;}
+        if(!requireAllowed())return;
+        if(q.equals("hazards on")){hazards=true;say("Hazard detection enabled.");return;}
+        if(q.equals("highlight players")){players=true;say("Tracking players.");return;}
+        if(q.equals("highlight hostile mobs")){hostile=true;say("Tracking hostile mobs.");return;}
+        if(q.startsWith("highlight entity ")){entityFilter=normalize(q.substring(17));say("Tracking "+entityFilter);return;}
+        if(q.startsWith("highlight block ")){var id=Identifier.tryParse(normalize(q.substring(16)));if(id==null||!Registries.BLOCK.containsId(id)){say("Unknown block.");return;}blockFilter=id.toString();SCAN.clear();say("Tracking "+blockFilter);return;}
+        if(q.startsWith("locate structure ")){SeedLocator.search(q.substring(17),MC);return;}
+        say("Try highlight entity, highlight block, locate structure, hazards on, or add a player to our allies.");
+    }
+    static String normalize(String s){String a=s.trim().replace(' ','_');return a.contains(":")?a:"minecraft:"+a;}
+    static void checkHazards(){
+        var detections=SCAN.hazards(MC);if(detections.isEmpty()){hazardMessage="";return;}
+        var h=detections.getFirst();hazardMessage=h.label()+", "+Math.round(Math.sqrt(h.pos().getSquaredDistance(MC.player.getBlockPos())))+" blocks "+Logic.direction(h.pos().getX()-MC.player.getX(),h.pos().getZ()-MC.player.getZ(),MC.player.getYaw());
+        long now=System.currentTimeMillis();String key=h.label()+":"+new ChunkPos(h.pos());
+        if(now-lastAlert>8000&&(!key.equals(lastAlertKey)||now-lastAlert>30000)){lastAlert=now;lastAlertKey=key;say(hazardMessage);}
+    }
+    static void render(DrawContext c){
+        if(!connected())return;
+        if(allowed()){
+            for(Entity e:entityTargets)if(e.isAlive()&&!e.isInvisibleTo(MC.player)&&inRange(e.getBlockPos())){
+                int col=e instanceof PlayerEntity?(ally(e)?0xff55ff88:0xffeeeeee):e instanceof HostileEntity?0xffff6666:0xff55ddff;
+                MarkerRenderer.box(c,e.getBoundingBox(),col);
+            }
+            for(BlockPos p:SCAN.matches())if(inRange(p))MarkerRenderer.box(c,new Box(p),0xff55ddff);
+            if(hazards)for(var h:SCAN.lastHazards())if(inRange(h.pos()))MarkerRenderer.box(c,new Box(h.pos()),0xffffaa33);
+        }
+        int x=Math.max(4,Math.min(c.getScaledWindowWidth()-120,(int)(CFG.hudX*c.getScaledWindowWidth())));
+        int y=Math.max(4,Math.min(c.getScaledWindowHeight()-30,(int)(CFG.hudY*c.getScaledWindowHeight())));
+        if(CFG.hudVisible){
+            c.fill(x-3,y-3,x+116,y+25,0xc0182028);
+            c.drawTextWithShadow(MC.textRenderer,"SMP ASSISTANT",x,y,0xff75dfff);
+            c.drawTextWithShadow(MC.textRenderer,"Entities "+entityTargets.size()+" | Blocks "+SCAN.matches().size(),x,y+11,0xffdddddd);
+        }
+        if(System.currentTimeMillis()<messageUntil)c.drawTextWithShadow(MC.textRenderer,MC.textRenderer.trimToWidth(message,c.getScaledWindowWidth()-12),6,c.getScaledWindowHeight()-58,0xffeeeeee);
+        if(!hazardMessage.isEmpty()&&hazards&&allowed())c.drawTextWithShadow(MC.textRenderer,MC.textRenderer.trimToWidth(hazardMessage,c.getScaledWindowWidth()-12),6,8,0xffffaa33);
+    }
+}
