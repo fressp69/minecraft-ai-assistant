@@ -137,13 +137,17 @@ final class AssistantScreen extends Screen {
                 heading("LOCAL COMPANION",109);
                 toggle(80,124,235,"Local companion",()->CFG.voiceEnabled,()->{CFG.voiceEnabled=!CFG.voiceEnabled;if(CFG.voiceToken==null||CFG.voiceToken.isBlank())CFG.voiceToken=UUID.randomUUID().toString();CFG.save();VOICE.reset();});
                 button(80,151,235,"Export companion files",CompanionExport::export);
-                button(325,151,235,"Copy companion token",()->{if(CFG.voiceToken!=null&&!CFG.voiceToken.isBlank()){MC.keyboard.setClipboard(CFG.voiceToken);say("Companion token copied locally.");}else say("Enable companion first.");});
+                button(325,151,235,"Copy launch command",()->{
+                    var path=net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("smpassistant-companion-v4").resolve("launch.py").toAbsolutePath();
+                    MC.keyboard.setClipboard("py -3 '"+path.toString().replace("'","''")+"'");
+                    say("Launch command copied. Export files first.");
+                });
                 button(80,178,235,"Test voice response",()->say("Protocol online. Ready when you are."));
                 button(325,178,235,"Stop speech",VOICE::stopSpeech);
                 box(80,211,480,59);
-                line(90,220,450,"1. Export scripts and install Python dependencies.",MUTED);
-                line(90,233,450,"2. Set the companion token and launch assistant.py.",MUTED);
-                line(90,246,450,"3. Say \"Protocol\" or \"Ultron\" followed by your request.",MUTED);
+                line(90,220,450,"1. Enable companion and export files.",MUTED);
+                line(90,233,450,"2. Copy launch command and paste into PowerShell.",MUTED);
+                line(90,246,450,"3. Select a model, then use Prompt or voice.",MUTED);
             }
             case PROMPT -> {
                 heading("TALK TO ULTRON",109);box(80,123,480,120);
