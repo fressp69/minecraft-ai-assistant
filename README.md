@@ -7,4 +7,4 @@ Build: Java 21, Gradle 9.5.1, `gradle clean build`. GitHub Actions publishes the
 
 References: TileFinder (MIT), loaded chunk/block-entity scanning approach; SeedFinder (MIT), Java structure API; OpenUltron (Apache-2.0), local voice/instant command/streaming response design. No upstream source copied at this milestone.
 
-See [development status and setup](docs/STATUS.md). Press J to open the standalone eight-tab screen; O stops current tracking. Fabric API is required. The optional Python companion is separate source, not a bundled native executable. It is required for microphone/TTS and optional vanilla prediction; SeedFinder is also a separate optional local service.
+See [development status and setup](docs/STATUS.md). Press J to open the standalone eight-tab screen; O stops current tracking. Fabric API is required. The optional Python companion source is included inside the mod JAR and can be extracted using the Voice tab's Export companion files button. It is not a bundled Python runtime or executable. It is required for microphone/TTS and optional vanilla prediction; SeedFinder is also a separate optional local service.

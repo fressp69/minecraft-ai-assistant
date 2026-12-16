@@ -30,6 +30,8 @@ public final class AssistantClient implements ClientModInitializer {
     static boolean players, hostile, hazards;
     static String entityFilter="", blockFilter="";
     static String previousSearch="";
+    static String locatorResult="No search yet.";
+    static void locatorReply(String result){locatorResult=result;say(result);}
     static String message="Ready";
     static String hazardMessage="";
     static long messageUntil;
@@ -76,11 +78,11 @@ public final class AssistantClient implements ClientModInitializer {
         while(stop.wasPressed()){clear();hazards=false;}
         if(world!=MC.world){
             world=MC.world;scope=serverScope();clear();choices=List.of();choiceNames=List.of();hazards=false;
-            lastAlertKey="";lastAlert=0;announced.clear();previousSearch="";VOICE.reset();
+            lastAlertKey="";lastAlert=0;announced.clear();previousSearch="";locatorResult="No search yet.";VOICE.reset();
         }
         if(!connected())return;
         if(!choices.isEmpty()&&System.currentTimeMillis()>choiceExpiry){choices=List.of();choiceNames=List.of();}
-        String actualScope=serverScope();if(!actualScope.equals(scope)){scope=actualScope;clear();hazards=false;choices=List.of();previousSearch="";VOICE.reset();}
+        String actualScope=serverScope();if(!actualScope.equals(scope)){scope=actualScope;clear();hazards=false;choices=List.of();previousSearch="";locatorResult="No search yet.";VOICE.reset();}
         VOICE.tick();
         if(!allowed()){entityTargets=List.of();SCAN.clear();return;}
         ticks++;

@@ -33,6 +33,8 @@ jobs:
           test -s "$jar"
           unzip -t "$jar"
           unzip -p "$jar" fabric.mod.json
+          unzip -p "$jar" smpassistant.mixins.json
+          unzip -l "$jar" | grep "smpassistant/companion/assistant.py"
           sha256sum "$jar"
       - name: Publish development build
         if: github.ref == 'refs/heads/main'

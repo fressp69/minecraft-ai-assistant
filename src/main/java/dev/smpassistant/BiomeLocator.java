@@ -50,7 +50,7 @@ final class BiomeLocator {
                 if(best==null)return "No "+name.replace('_',' ')+" found on the sampled surface grid.";
                 return "Predicted "+name.replace('_',' ')+" near "+best.x+", "+best.z+" ("+Math.round(best.distance)+" blocks). Surface sample, not verified.";
             }catch(Exception e){return "Biome search failed. Start a compatible local SeedFinder service.";}
-        }).whenComplete((reply,error)->mc.execute(()->{busy=false;if(mc.world==world&&AssistantClient.scope.equals(scope)&&AssistantClient.allowed())AssistantClient.say(error==null?reply:"Biome search failed.");}));
+        }).whenComplete((reply,error)->mc.execute(()->{busy=false;if(mc.world==world&&AssistantClient.scope.equals(scope)&&AssistantClient.allowed())AssistantClient.locatorReply(error==null?reply:"Biome search failed.");}));
     }
     static Point tile(String seed,int tx,int tz,int x,int z,int id,int size,int scale)throws Exception{
         String url="http://127.0.0.1:7890/GetBiomes?seed="+seed+"&x="+tx+"&z="+tz+"&size="+size+"&scale="+scale+"&outputformat=image&version=1.21.9";

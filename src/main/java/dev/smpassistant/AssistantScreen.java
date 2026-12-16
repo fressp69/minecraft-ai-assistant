@@ -90,6 +90,7 @@ final class AssistantScreen extends Screen {
                 row("Copy companion token",y+24,()->{if(CFG.voiceToken!=null&&!CFG.voiceToken.isBlank()){MC.keyboard.setClipboard(CFG.voiceToken);say("Companion token copied locally.");}else say("Enable companion first.");});
                 row("Test voice response",y+48,()->say("Minecraft assistant ready."));
                 row("Stop speech",y+72,VOICE::stopSpeech);
+                row("Export companion files",y+96,CompanionExport::export);
             }
             case HUD -> {
                 row("Edit HUD positions",y,()->MC.setScreen(new HudEditor(this)));
@@ -119,7 +120,7 @@ final class AssistantScreen extends Screen {
             case OVERVIEW -> {line(c,"Client-only / no combat automation",y+101,MUTED);line(c,"SMP permission is opt-in.",y+113,MUTED);}
             case ENTITIES -> {line(c,"Loaded, non-invisible entities only.",y+122,MUTED);line(c,"Green allies / white unknowns / red hostile.",y+134,MUTED);}
             case BLOCKS -> {line(c,"Matches: "+SCAN.matches().size()+(SCAN.complete()?"":" (scanning)"),y+76,ACCENT);line(c,SCAN.status(),y+88,MUTED);line(c,"Loaded chunks only.",y+100,MUTED);}
-            case LOCATOR -> {line(c,"SeedFinder + optional vanilla simulation.",y+122,MUTED);line(c,"Predictions are not live observations.",y+134,MUTED);}
+            case LOCATOR -> {int offset=y+122;for(var text:textRenderer.wrapLines(Text.literal(locatorResult),Math.max(30,bodyWidth-4))){if(offset+10>=top+heightPanel-28)break;c.drawTextWithShadow(textRenderer,text,bodyX,offset,ACCENT);offset+=10;}}
             case PLAYERS -> {
                 if(!choices.isEmpty())line(c,"Confirm: "+String.join(", ",choiceNames),y+96,0xffffcc66);
                 var roster=new ArrayList<>(names().entrySet());roster.sort(Map.Entry.comparingByKey(String.CASE_INSENSITIVE_ORDER));
@@ -129,7 +130,7 @@ final class AssistantScreen extends Screen {
                 }
             }
             case HAZARDS -> {line(c,hazardMessage.isBlank()?"No current warning":hazardMessage,y+145,0xffffaa33);}
-            case VOICE -> {line(c,"Companion: "+VOICE.status(),y+102,ACCENT);line(c,"Local speech recognition; optional AI.",y+114,MUTED);line(c,"See repository setup for the companion.",y+126,MUTED);}
+            case VOICE -> {line(c,"Companion: "+VOICE.status(),y+122,ACCENT);line(c,"Export scripts, then install Python dependencies.",y+134,MUTED);}
             case HUD -> {line(c,"Drag status, hazard and subtitle panels.",y+76,MUTED);}
         }
         super.render(c,mx,my,delta);

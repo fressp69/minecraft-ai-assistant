@@ -33,7 +33,7 @@ final class SeedLocator {
                     if(best.isEmpty())result="No predicted "+name+" in the 8000-block search radius.";
                     else {var p=best.getFirst();int px=p.get("x").getAsInt(),pz=p.get("z").getAsInt();result="Predicted "+name+" at "+px+", "+pz+" ("+Math.round(Math.hypot(px-x,pz-z))+" blocks "+Logic.cardinal(px-x,pz-z)+"). Not verified in the world.";}
                 }catch(Exception e){result="SeedFinder unavailable or invalid response. Start its local service on port 7890.";}
-                String answer=result;mc.execute(()->{busy=false;if(mc.world==world&&AssistantClient.scope.equals(scope)&&AssistantClient.allowed())AssistantClient.say(answer);});
+                String answer=result;mc.execute(()->{busy=false;if(mc.world==world&&AssistantClient.scope.equals(scope)&&AssistantClient.allowed())AssistantClient.locatorReply(answer);});
             });
     }
 }

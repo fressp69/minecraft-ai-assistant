@@ -18,8 +18,8 @@ final class VanillaLocator {
         AssistantClient.say("Starting isolated vanilla world prediction for "+name+".");
         HTTP.sendAsync(HttpRequest.newBuilder(URI.create("http://127.0.0.1:8766/locate")).timeout(Duration.ofMinutes(10)).header("Authorization","Bearer "+cfg.voiceToken).header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(body)).build(),HttpResponse.BodyHandlers.ofString())
         .whenComplete((r,e)->mc.execute(()->{busy=false;if(mc.world!=world||!AssistantClient.scope.equals(scope)||!AssistantClient.allowed())return;
-            try{if(e!=null||r.statusCode()!=200)throw new IllegalStateException();AssistantClient.say(JsonParser.parseString(r.body()).getAsJsonObject().get("text").getAsString());}
-            catch(Exception ex){AssistantClient.say("Local vanilla prediction companion unavailable or timed out.");}
+            try{if(e!=null||r.statusCode()!=200)throw new IllegalStateException();AssistantClient.locatorReply(JsonParser.parseString(r.body()).getAsJsonObject().get("text").getAsString());}
+            catch(Exception ex){AssistantClient.locatorReply("Local vanilla prediction companion unavailable or timed out.");}
         }));
     }
 }
