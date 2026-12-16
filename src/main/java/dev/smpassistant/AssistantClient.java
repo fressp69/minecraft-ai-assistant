@@ -72,6 +72,7 @@ public final class AssistantClient implements ClientModInitializer {
             lastAlertKey="";lastAlert=0;VOICE.reset();
         }
         if(!connected())return;
+        if(!choices.isEmpty()&&System.currentTimeMillis()>choiceExpiry){choices=List.of();choiceNames=List.of();}
         String actualScope=serverScope();if(!actualScope.equals(scope)){scope=actualScope;clear();hazards=false;choices=List.of();VOICE.reset();}
         VOICE.tick();
         if(!allowed()){entityTargets=List.of();SCAN.clear();return;}
@@ -130,7 +131,7 @@ public final class AssistantClient implements ClientModInitializer {
     }
     static boolean ally(Entity e){return CFG.allies.getOrDefault(scope,Set.of()).contains(e.getUuidAsString());}
     static void request(String raw){
-        String s=raw.trim();String q=s.toLowerCase(Locale.ROOT);
+        String s=raw.trim().replaceFirst("[.!?]+$","");String q=s.toLowerCase(Locale.ROOT);
         if(q.equals("open settings")||q.equals("open assistant")||q.equals("show my allies")){MC.setScreen(new AssistantScreen());say("Assistant opened.");return;}
         if(q.startsWith("confirm ")){confirm(s.substring(8).trim());return;}
         if(!choices.isEmpty()&&System.currentTimeMillis()<=choiceExpiry){
@@ -140,7 +141,7 @@ public final class AssistantClient implements ClientModInitializer {
         }
         var matcher=java.util.regex.Pattern.compile("(?i)^(?:add|mark|track)\\s+(\\S+)\\s+(?:to (?:our|my|the) allies(?: list)?|as (?:an )?ally|ally|unknown|as unknown)$").matcher(s);
         if(matcher.matches()){relationship(matcher.group(1),!q.endsWith("unknown"));return;}
-        if(q.equals("stop tracking")||q.equals("disable highlighting")){clear();say("Tracking stopped.");return;}
+        if(q.equals("stop tracking")||q.equals("disable highlighting")){clear();hazards=false;say("Tracking stopped.");return;}
         if(q.equals("hazards off")){hazards=false;hazardMessage="";SCAN.clear();say("Hazards disabled.");return;}
         if(!requireAllowed())return;
         if(q.equals("hazards on")){hazards=true;say("Hazard detection enabled.");return;}
