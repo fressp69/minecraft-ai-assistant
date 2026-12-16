@@ -30,7 +30,7 @@ def respond(text,history,backend="none",model=""):
         req=urllib.request.Request(url,data=payload,headers={"Content-Type":"application/json"})
         with urllib.request.urlopen(req,timeout=35) as resp:raw=json.loads(resp.read(131072))["choices"][0]["message"]["content"]
         obj=json.loads(raw.strip().removeprefix(chr(96)*3+"json").removeprefix(chr(96)*3).removesuffix(chr(96)*3).strip())
-        # Free-form model output cannot perform actions; offer instead. Exact commands are handled locally.
+        # Model actions are limited to explicit imperative requests and the existing allowlist.
         offer=obj.get("offer","")
         if not offer and isinstance(obj.get("command"),str) and obj["command"].startswith("locate "):offer=obj["command"]
         # Restore natural language control for explicitly phrased requests, without allowing a model to guess a player identity.
