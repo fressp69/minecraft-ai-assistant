@@ -146,11 +146,11 @@ public final class AssistantClient implements ClientModInitializer {
     static void request(String raw,boolean allowInterpret){request(raw,allowInterpret,true);}
     static void request(String raw,boolean allowInterpret,boolean speak){
         String s=raw.trim().replaceFirst("(?i)^(?:(?:hey\\s+)?(?:protocol|ultron))\\b[,: ]*","").replaceFirst("[.!?]+$","");String q=s.toLowerCase(Locale.ROOT);
-        if(q.startsWith("what about ")&&!previousSearch.isEmpty()){request(previousSearch+s.substring(11),false);return;}
+        if(q.startsWith("what about ")&&!previousSearch.isEmpty()&&s.substring(11).matches("[a-zA-Z0-9_ -]{1,45}")&&!s.substring(11).matches("(?i).*(?:how|why|what|would|could|should|think|work|craft|recipe|farm).*")){request(previousSearch+s.substring(11),false);return;}
         if(q.startsWith("same for ")&&!previousSearch.isEmpty()){request(previousSearch+s.substring(9),false);return;}
         if(q.equals("stop speaking")||q.equals("mute response")){VOICE.stopSpeech();return;}
         if(q.equals("open settings")||q.equals("open assistant")||q.equals("show my allies")){MC.setScreen(new AssistantScreen(q.equals("show my allies")?"PLAYERS":"OVERVIEW"));say("Assistant opened.");return;}
-        if(q.equals("open prompt")){MC.setScreen(new AssistantScreen("PROMPT"));return;}
+        if(q.equals("open prompt")||q.equals("open chat")){MC.setScreen(new AssistantScreen("PROMPT"));return;}
         if(choices.isEmpty()&&Conversation.accept(s))return;
         if(q.startsWith("confirm ")){confirm(s.substring(8).trim());return;}
         if(!choices.isEmpty()&&System.currentTimeMillis()<=choiceExpiry){
@@ -165,6 +165,8 @@ public final class AssistantClient implements ClientModInitializer {
         boolean gameAction=q.equals("hazards on")||q.startsWith("highlight ")||q.startsWith("locate ")||q.startsWith("hide ");
         if(gameAction&&!requireAllowed())return;
         if(q.equals("hazards on")){hazards=true;say("Hazard detection enabled.");return;}
+        if(q.equals("highlight nearby players"))q="highlight players";
+        if(q.equals("highlight nearby villagers"))q="highlight entity villager";
         if(q.equals("highlight players")){players=true;say("Tracking players.");return;}
         if(q.equals("highlight hostile mobs")){hostile=true;say("Tracking hostile mobs.");return;}
         if(q.startsWith("highlight entity ")){previousSearch="highlight entity ";entityFilter=normalize(q.substring(17));refreshEntities();say("Tracking "+entityFilter);return;}

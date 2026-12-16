@@ -25,7 +25,7 @@ def respond(text,history,backend="none",model=""):
         for t in history[-12:]:
             if isinstance(t,dict) and t.get("role") in ("user","assistant") and isinstance(t.get("content"),str):
                 messages.append({"role":t["role"],"content":t["content"][:1000]})
-        messages.append({"role":"user","content":text})
+        if messages[-1].get("role")!="user" or messages[-1].get("content")!=text:messages.append({"role":"user","content":text})
         payload=json.dumps({"model":model,"messages":messages,"temperature":.5,"max_tokens":650}).encode()
         req=urllib.request.Request(url,data=payload,headers={"Content-Type":"application/json"})
         with urllib.request.urlopen(req,timeout=35) as resp:raw=json.loads(resp.read(131072))["choices"][0]["message"]["content"]
@@ -33,6 +33,10 @@ def respond(text,history,backend="none",model=""):
         # Free-form model output cannot perform actions; offer instead. Exact commands are handled locally.
         offer=obj.get("offer","")
         if not offer and isinstance(obj.get("command"),str) and obj["command"].startswith("locate "):offer=obj["command"]
+        # Restore natural language control for explicitly phrased requests, without allowing a model to guess a player identity.
+        cmd=obj.get("command","")
+        if not isinstance(cmd,str) or not valid(cmd) or not re.match(r"(?i)^(?:please\s+)?(?:highlight|track|show|hide|enable|disable|turn|stop|open|locate|find)\b",text) or "?" in text or re.match(r"(?i)^(add|mark|track|confirm)\s",cmd):cmd=""
+        if cmd:return result("",command=cmd)
         return result(obj.get("answer") or "Would you like me to search?",obj.get("wiki",""),offer)
     except Exception:
         r=offline(text)

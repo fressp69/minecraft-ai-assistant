@@ -39,6 +39,8 @@ final class AssistantScreen extends Screen {
     private Control hovered;
     private long opened=System.nanoTime(), transition, closing, lastFrame;
     private int phase,playerOffset,choiceOffset,promptScroll,promptRevision=-1;
+    private final List<net.minecraft.text.OrderedText> promptRows=new ArrayList<>();
+    private final List<Integer> promptColors=new ArrayList<>();
     private boolean openSoundPlayed;
     private float scale=1, originX,originY;
     AssistantScreen(){this("OVERVIEW");}
@@ -195,7 +197,7 @@ final class AssistantScreen extends Screen {
         if(b.selected)rect(c,b.x,b.y+b.h-2,b.w,2,GOLD,a);
         if(b.icon>=0&&a>.5f){
             var m=c.getMatrices();m.pushMatrix();m.translate(b.x+2,b.y+(b.h-10)/2f);m.scale(.625f,.625f);c.drawItem(new ItemStack(ICONS[b.icon]),0,0);m.popMatrix();
-            text(c,b.label,b.x+13,b.y+(b.h-8)/2,b.w-15,b.selected?GOLD:INK,a,true);
+            m.pushMatrix();m.translate(b.x+13,b.y+(b.h-7)/2f);m.scale(.85f,.85f);text(c,b.label,0,0,(int)((b.w-15)/.85f),b.selected?GOLD:INK,a,true);m.popMatrix();
         }else if(b.toggle!=null){
             text(c,b.label,b.x+3,b.y+(b.h-8)/2,b.w-36,INK,a,false);
             text(c,on?"ON":"OFF",b.x+b.w-31,b.y+(b.h-8)/2,27,on?GREEN:DIM,a,true);
@@ -229,11 +231,11 @@ final class AssistantScreen extends Screen {
         var current=currentControls();
         for(var b:current)paintControl(c,b,ba,x,y,dt);
         if(page==Page.PROMPT){
-            if(promptRevision!=Conversation.revision){promptScroll=0;promptRevision=Conversation.revision;}
-            var rows=new ArrayList<net.minecraft.text.OrderedText>();var colors=new ArrayList<Integer>();
-            for(var turn:Conversation.history){int color=turn.role().equals("user")?BLUE:INK;
-                for(var row:textRenderer.wrapLines(Text.literal((turn.role().equals("user")?"You: ":"Ultron: ")+turn.content()),458)){rows.add(row);colors.add(color);}}
-            int visible=10;promptScroll=Math.min(promptScroll,Math.max(0,rows.size()-visible));int end=Math.max(0,rows.size()-promptScroll),start=Math.max(0,end-visible);
+            if(promptRevision!=Conversation.revision){promptScroll=0;promptRevision=Conversation.revision;promptRows.clear();promptColors.clear();
+                for(var turn:Conversation.history){int color=turn.role().equals("user")?BLUE:INK;
+                    for(var row:textRenderer.wrapLines(Text.literal((turn.role().equals("user")?"You: ":"Ultron: ")+turn.content()),458)){promptRows.add(row);promptColors.add(color);}}}
+            var rows=promptRows;var colors=promptColors;
+            int visible=VOICE.status().equals("thinking")?9:10;promptScroll=Math.min(promptScroll,Math.max(0,rows.size()-visible));int end=Math.max(0,rows.size()-promptScroll),start=Math.max(0,end-visible);
             for(int i=start;i<end;i++)if(ba>.04f)c.drawTextWithShadow(textRenderer,rows.get(i),90,129+(i-start)*11,alpha(colors.get(i),ba));
             if(rows.isEmpty())text(c,"Ask about recipes, farms, mechanics, or just say hello.",90,130,458,MUTED,ba,false);
             if(VOICE.status().equals("thinking"))text(c,"Ultron is thinking...",90,232,458,GOLD,ba,false);
