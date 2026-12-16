@@ -112,31 +112,53 @@ def locate(spec):
                     match=re.search(r"\[\s*(-?\d+)\s*,\s*(~|-?\d+)\s*,\s*(-?\d+)\s*\]",line)
                     if not match:return "No vanilla prediction returned for "+name+"."
                     return "Vanilla predicted "+name+" at "+", ".join(match.groups())+". Not verified on the SMP."
-                # Bounded 5x5 generated chunk search, nearest actual generated block in that area.
-                cx,cz=x//16,z//16;radius=2
-                server.cmd(f"execute in {dim} run forceload add {(cx-radius)*16} {(cz-radius)*16} {(cx+radius)*16+15} {(cz+radius)*16+15}")
-                for ax in range(cx-radius,cx+radius+1):
-                    for az in range(cz-radius,cz+radius+1):
-                        end=time.monotonic()+90
-                        while time.monotonic()<end:
-                            server.cmd(f"execute in {dim} if loaded {ax*16+8} {y} {az*16+8}")
-                            line=server.wait(lambda l:"Test passed" in l or "Test failed" in l,10)
-                            if "Test passed" in line:break
-                            time.sleep(.25)
-                        else:raise TimeoutError("Chunk loading timed out")
-                server.cmd("save-all flush")
-                server.wait(lambda l:"Saved the game" in l,45)
+                return progressive_blocks(server,work,dim,name,x,y,z)
             finally:server.close()
-            region=work/"prediction"/DIMENSIONS[dim]/"region"
-            best=None;count=0
-            for ax in range(cx-radius,cx+radius+1):
-                for az in range(cz-radius,cz+radius+1):
-                    path=region/f"r.{ax//32}.{az//32}.mca"
-                    if not path.is_file():raise RuntimeError("Generated region missing")
-                    root=read_chunk(path,ax,az)
-                    if root is None or str(root.get("Status")) not in ("minecraft:full","full"):raise RuntimeError("Chunk not fully generated")
-                    candidate,n=chunk_blocks(root,name,ax,az,x,y,z);count+=n
-                    if candidate and (best is None or candidate[0]<best[0]):best=candidate
-            if best is None:return "No predicted "+name+" in the generated 5 by 5 chunk area."
-            return f"Predicted {name} at {best[1]}, {best[2]}, {best[3]}, {round(math.sqrt(best[0]))} blocks away. {count} matching blocks in the generated 5 by 5 chunks. Not verified on the SMP."
     finally:LOCK.release()
+
+
+def outside_distance_sq(cx,cz,radius,x,z):
+    """Lower bound for any block outside the fully examined chunk square."""
+    return min(x-((cx-radius)*16-1),((cx+radius+1)*16)-x,
+               z-((cz-radius)*16-1),((cz+radius+1)*16)-z)**2
+
+def progressive_blocks(server,work,dim,name,x,y,z):
+    cx,cz=x//16,z//16
+    region=work/"prediction"/DIMENSIONS[dim]/"region"
+    best=None;count=0;examined=set();certified=False
+    deadline=time.monotonic()+240
+    for radius in (1,2,4,7):
+        if time.monotonic()>deadline:break
+        server.cmd(f"execute in {dim} run forceload add {(cx-radius)*16} {(cz-radius)*16} {(cx+radius)*16+15} {(cz+radius)*16+15}")
+        pending=[(ax,az) for ax in range(cx-radius,cx+radius+1)
+                 for az in range(cz-radius,cz+radius+1) if (ax,az) not in examined]
+        pending.sort(key=lambda p:(p[0]*16+8-x)**2+(p[1]*16+8-z)**2)
+        completed=True
+        for ax,az in pending:
+            while time.monotonic()<deadline:
+                server.cmd(f"execute in {dim} if loaded {ax*16+8} {y} {az*16+8}")
+                line=server.wait(lambda l:"Test passed" in l or "Test failed" in l,10)
+                if "Test passed" in line:break
+                time.sleep(.15)
+            else:
+                completed=False;break
+        if not completed:break
+        server.cmd("save-all flush")
+        server.wait(lambda l:"Saved the game" in l,45)
+        stage=[]
+        for ax,az in pending:
+            path=region/f"r.{ax//32}.{az//32}.mca"
+            if not path.is_file():raise RuntimeError("Generated region missing")
+            root=read_chunk(path,ax,az)
+            if root is None or str(root.get("Status")) not in ("minecraft:full","full"):raise RuntimeError("Chunk not fully generated")
+            candidate,n=chunk_blocks(root,name,ax,az,x,y,z)
+            stage.append((ax,az,candidate,n))
+        for ax,az,candidate,n in stage:
+            examined.add((ax,az));count+=n
+            if candidate and (best is None or candidate[0]<best[0]):best=candidate
+        if best is not None and best[0]<=outside_distance_sq(cx,cz,radius,x,z):
+            certified=True;break
+    if not examined:return "Prediction timed out before a complete search area was generated."
+    if best is None:return f"No predicted {name} in {len(examined)} fully examined chunks. Search bounded; not proof of absence."
+    scope="Nearest by geometric bound in this default generated world" if certified else f"Nearest found in {len(examined)} examined chunks; farther search incomplete"
+    return f"Predicted {name} at {best[1]}, {best[2]}, {best[3]}, {round(math.sqrt(best[0]))} blocks away. {scope}. Not verified on the SMP."
