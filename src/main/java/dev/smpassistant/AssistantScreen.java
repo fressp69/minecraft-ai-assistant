@@ -76,6 +76,11 @@ final class AssistantScreen extends Screen {
             }
             case HAZARDS -> {
                 toggle("Hazard detection",hazards,y,()->{if(requireAllowed()){hazards=!hazards;hazardMessage="";SCAN.clear();}});
+                toggle("Explosives",CFG.hazardExplosives,y+24,()->{CFG.hazardExplosives=!CFG.hazardExplosives;CFG.save();});
+                toggle("Arrow concentrations",CFG.hazardArrows,y+48,()->{CFG.hazardArrows=!CFG.hazardArrows;CFG.save();});
+                toggle("Surface / pitfall indicators",CFG.hazardSurface,y+72,()->{CFG.hazardSurface=!CFG.hazardSurface;CFG.save();});
+                toggle("Low-confidence notices",CFG.hazardLowConfidence,y+96,()->{CFG.hazardLowConfidence=!CFG.hazardLowConfidence;CFG.save();});
+                toggle("Spoken warnings",CFG.hazardSpeech,y+120,()->{CFG.hazardSpeech=!CFG.hazardSpeech;CFG.save();});
             }
             case VOICE -> {
                 toggle("Local companion",CFG.voiceEnabled,y,()->{CFG.voiceEnabled=!CFG.voiceEnabled;if(CFG.voiceToken==null||CFG.voiceToken.isBlank())CFG.voiceToken=UUID.randomUUID().toString();CFG.save();});
@@ -114,7 +119,7 @@ final class AssistantScreen extends Screen {
                     line(c,e.getKey()+"  "+(ally?"Ally":"Unknown"),y+108+(i-playerOffset)*11,ally?0xff65e894:MUTED);
                 }
             }
-            case HAZARDS -> {line(c,"TNT / arrow clusters / exposed markers.",y+28,MUTED);line(c,"Pitfall indicators are heuristic.",y+40,MUTED);line(c,hazardMessage.isBlank()?"No current warning":hazardMessage,y+56,0xffffaa33);}
+            case HAZARDS -> {line(c,hazardMessage.isBlank()?"No current warning":hazardMessage,y+145,0xffffaa33);}
             case VOICE -> {line(c,"Companion: "+VOICE.status(),y+78,ACCENT);line(c,"Local speech recognition; optional AI.",y+90,MUTED);line(c,"See repository setup for the companion.",y+102,MUTED);}
             case HUD -> {line(c,"Drag status, hazard and subtitle panels.",y+76,MUTED);}
         }

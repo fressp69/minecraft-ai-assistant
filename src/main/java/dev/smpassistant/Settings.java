@@ -11,6 +11,8 @@ final class Settings {
     Map<String,Set<String>> allies=new HashMap<>();
     Map<String,String> seeds=new HashMap<>();
     boolean hudVisible=true;
+    boolean hazardExplosives=true,hazardArrows=true,hazardSurface=true,hazardLowConfidence=false,hazardSpeech=true;
+    int allyColor=0xff55ff88,unknownColor=0xffeeeeee,hostileColor=0xffff6666,entityColor=0xff55ddff,blockColor=0xff55ddff,hazardColor=0xffffaa33;
     double hazardX=0.02,hazardY=0.02;
     double subtitleX=0.02,subtitleY=0.80;
     double hudX=0.02,hudY=0.70;

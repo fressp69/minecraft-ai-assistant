@@ -42,6 +42,7 @@ public final class AssistantClient implements ClientModInitializer {
     static int ticks;
     static long lastAlert;
     static String lastAlertKey="";
+    static final Map<String,Long> announced=new HashMap<>();
     static KeyBinding open, stop;
     @Override public void onInitializeClient(){
         var category=KeyBinding.Category.create(Identifier.of("smpassistant","controls"));
@@ -74,7 +75,7 @@ public final class AssistantClient implements ClientModInitializer {
         while(stop.wasPressed()){clear();hazards=false;}
         if(world!=MC.world){
             world=MC.world;scope=serverScope();clear();choices=List.of();choiceNames=List.of();hazards=false;
-            lastAlertKey="";lastAlert=0;VOICE.reset();
+            lastAlertKey="";lastAlert=0;announced.clear();VOICE.reset();
         }
         if(!connected())return;
         if(!choices.isEmpty()&&System.currentTimeMillis()>choiceExpiry){choices=List.of();choiceNames=List.of();}
@@ -175,17 +176,22 @@ public final class AssistantClient implements ClientModInitializer {
         var detections=SCAN.hazards(MC);if(detections.isEmpty()){hazardMessage="";return;}
         var h=detections.getFirst();hazardMessage=h.label()+", "+Math.round(Math.sqrt(h.pos().getSquaredDistance(MC.player.getBlockPos())))+" blocks "+Logic.direction(h.pos().getX()-MC.player.getX(),h.pos().getZ()-MC.player.getZ(),MC.player.getYaw());
         long now=System.currentTimeMillis();String key=h.label()+":"+new ChunkPos(h.pos());
-        if(now-lastAlert>8000&&(!key.equals(lastAlertKey)||now-lastAlert>30000)){lastAlert=now;lastAlertKey=key;say(hazardMessage);}
+        announced.entrySet().removeIf(e->now-e.getValue()>120000);
+        if(now-lastAlert>5000&&now-announced.getOrDefault(key,0L)>30000){
+            lastAlert=now;announced.put(key,now);
+            message=hazardMessage;messageUntil=now+8000;
+            if(CFG.hazardSpeech)VOICE.reply(hazardMessage);
+        }
     }
     static void render(DrawContext c){
         if(!connected())return;
         if(allowed()){
             for(Entity e:entityTargets)if(e.isAlive()&&!e.isInvisibleTo(MC.player)&&inRange(e.getBlockPos())){
-                int col=e instanceof PlayerEntity?(ally(e)?0xff55ff88:0xffeeeeee):e instanceof HostileEntity?0xffff6666:0xff55ddff;
+                int col=e instanceof PlayerEntity?(ally(e)?CFG.allyColor:CFG.unknownColor):e instanceof HostileEntity?CFG.hostileColor:CFG.entityColor;
                 MarkerRenderer.box(c,e.getBoundingBox(),col);
             }
-            for(BlockPos p:SCAN.matches())if(inRange(p)&&Registries.BLOCK.getId(MC.world.getBlockState(p).getBlock()).toString().equals(blockFilter))MarkerRenderer.box(c,new Box(p),0xff55ddff);
-            if(hazards)for(var h:SCAN.lastHazards())if(inRange(h.pos()))MarkerRenderer.box(c,new Box(h.pos()),0xffffaa33);
+            for(BlockPos p:SCAN.matches())if(inRange(p)&&Registries.BLOCK.getId(MC.world.getBlockState(p).getBlock()).toString().equals(blockFilter))MarkerRenderer.box(c,new Box(p),CFG.blockColor);
+            if(hazards){int count=0;for(var h:SCAN.lastHazards())for(var p:h.evidence())if(count++<128&&inRange(p))MarkerRenderer.box(c,new Box(p),CFG.hazardColor);}
         }
         int x=Math.max(4,Math.min(c.getScaledWindowWidth()-120,(int)(CFG.hudX*c.getScaledWindowWidth())));
         int y=Math.max(4,Math.min(c.getScaledWindowHeight()-30,(int)(CFG.hudY*c.getScaledWindowHeight())));

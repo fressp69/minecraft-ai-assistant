@@ -8,7 +8,9 @@ import net.minecraft.world.chunk.*;
 import net.minecraft.block.*;
 import java.util.*;
 final class ScanEngine {
-    record Hazard(String label,BlockPos pos){}
+    record Hazard(String label,BlockPos pos,int confidence,List<BlockPos> evidence){
+        Hazard(String label,BlockPos pos){this(label,pos,3,List.of(pos));}
+    }
     record Job(int x,int z,int section){}
     private final ArrayDeque<Job> queue=new ArrayDeque<>();
     private final ArrayDeque<ChunkPos> hazardQueue=new ArrayDeque<>();
@@ -155,32 +157,76 @@ final class ScanEngine {
         }
         return false;
     }
+    private static final int CLUSTER_LIMIT=2048;
+    record Cell(int x,int y,int z){}
+    static List<List<BlockPos>> cluster(List<BlockPos> points,int radius,int min){
+        Map<Cell,List<BlockPos>> cells=new HashMap<>();
+        for(var p:points.subList(0,Math.min(CLUSTER_LIMIT,points.size()))){
+            var cell=new Cell(Math.floorDiv(p.getX(),radius),Math.floorDiv(p.getY(),radius),Math.floorDiv(p.getZ(),radius));
+            cells.computeIfAbsent(cell,k->new ArrayList<>()).add(p);
+        }
+        var groups=new ArrayList<List<BlockPos>>();
+        Set<Cell> used=new HashSet<>();
+        // Join neighboring cells only if positions are close; avoid counting an entire chunk as a trap.
+        var keys=new ArrayList<>(cells.keySet());
+        keys.sort(Comparator.comparingInt(Cell::x).thenComparingInt(Cell::y).thenComparingInt(Cell::z));
+        for(var cell:keys){
+            if(used.contains(cell))continue;
+            var seed=cells.get(cell);var anchor=seed.getFirst();
+            var candidates=new ArrayList<BlockPos>();var accepted=new ArrayList<Cell>();
+            for(int dx=-1;dx<=1;dx++)for(int dy=-1;dy<=1;dy++)for(int dz=-1;dz<=1;dz++){
+                var other=new Cell(cell.x+dx,cell.y+dy,cell.z+dz);
+                if(used.contains(other))continue;
+                var list=cells.get(other);if(list==null)continue;
+                int before=candidates.size();
+                for(var p:list)if(p.getSquaredDistance(anchor)<=radius*radius)candidates.add(p);
+                if(candidates.size()>before)accepted.add(other);
+            }
+            if(candidates.size()>=min){groups.add(List.copyOf(candidates));used.addAll(accepted);}
+        }
+        return groups;
+    }
     List<Hazard> hazards(MinecraftClient mc){
         List<Hazard> out=new ArrayList<>();
-        Map<ChunkPos,List<BlockPos>> arrows=new HashMap<>();
-        Map<ChunkPos,List<BlockPos>> clusters=new HashMap<>();
+        List<BlockPos> arrows=new ArrayList<>(),stands=new ArrayList<>(),carts=new ArrayList<>(),signs=new ArrayList<>(),banners=new ArrayList<>();
+        var cfg=AssistantClient.CFG;
         for(var e:mc.world.getEntities()){
             if(!e.isAlive()||e.isInvisibleTo(mc.player)||!AssistantClient.inRange(e.getBlockPos()))continue;
             String type=Registries.ENTITY_TYPE.getId(e.getType()).getPath();var p=e.getBlockPos();
-            if(type.equals("tnt_minecart")||type.equals("tnt"))out.add(new Hazard(type.equals("tnt_minecart")?"TNT minecart detected":"Primed TNT detected",p));
-            if(type.equals("arrow")||type.equals("spectral_arrow"))arrows.computeIfAbsent(new ChunkPos(p),k->new ArrayList<>()).add(p);
-            if(type.equals("armor_stand")||type.equals("chest_minecart"))clusters.computeIfAbsent(new ChunkPos(p),k->new ArrayList<>()).add(p);
+            if(cfg.hazardExplosives&&(type.equals("tnt_minecart")||type.equals("tnt")))out.add(new Hazard(type.equals("tnt_minecart")?"TNT minecart detected":"Primed TNT detected",p));
+            if(cfg.hazardArrows&&(type.equals("arrow")||type.equals("spectral_arrow"))&&arrows.size()<CLUSTER_LIMIT)arrows.add(p);
+            if(cfg.hazardSurface&&type.equals("armor_stand")&&stands.size()<CLUSTER_LIMIT)stands.add(p);
+            if(cfg.hazardSurface&&type.equals("chest_minecart")&&carts.size()<CLUSTER_LIMIT)carts.add(p);
         }
         var origin=mc.player.getBlockPos();
         Comparator<BlockPos> dist=Comparator.comparingDouble(p->p.getSquaredDistance(origin));
-        for(var a:arrows.values())if(a.size()>=12)out.add(new Hazard("Possible arrow railgun (arrow cluster)",a.stream().min(dist).orElseThrow()));
-        for(var a:clusters.values())if(a.size()>=12)out.add(new Hazard("Suspicious entity concentration",a.stream().min(dist).orElseThrow()));
-        // Use only still-loaded, exposed banner/sign evidence. A drop increases confidence;
-        // decoration or storage alone is never a confirmed trap.
-        for(var a:markers.values()){
-            var valid=a.stream().filter(p->AssistantClient.inRange(p)&&(mc.world.getBlockState(p).getBlock() instanceof AbstractBannerBlock||mc.world.getBlockState(p).getBlock() instanceof AbstractSignBlock)).filter(p->isExposed(mc,p)).sorted(dist).toList();
-            if(valid.size()<4)continue;
-            var p=valid.getFirst();
-            boolean drop=dropNear(mc,p);
-            out.add(new Hazard(drop?"Possible pitfall trap (surface indicators)":"Suspicious exposed banner/sign arrangement",p));
+        for(var a:cluster(arrows,5,12))out.add(new Hazard("Possible arrow hazard",a.stream().min(dist).orElseThrow(),2,List.copyOf(a.subList(0,Math.min(16,a.size())))));
+        if(cfg.hazardSurface){
+            // Restrict cached surface evidence to current chunks and verify block type again.
+            for(var entry:markers.entrySet()){
+                if(!AssistantClient.inRange(new BlockPos(entry.getKey().x*16,origin.getY(),entry.getKey().z*16)))continue;
+                for(var p:entry.getValue()){
+                    if(signs.size()+banners.size()>=CLUSTER_LIMIT)break;
+                    var b=mc.world.getBlockState(p).getBlock();
+                    if(b instanceof AbstractBannerBlock)banners.add(p);
+                    else if(b instanceof AbstractSignBlock)signs.add(p);
+                }
+            }
+            var surface=new ArrayList<BlockPos>();surface.addAll(banners);surface.addAll(signs);
+            surface.sort(dist);
+            for(var a:cluster(surface,6,4)){
+                var p=a.stream().min(dist).orElseThrow();
+                if(!isExposed(mc,p))continue;
+                boolean drop=dropNear(mc,p);
+                // A decorative arrangement alone is not evidence of a functional trap.
+                if(drop)out.add(new Hazard("Possible pitfall near exposed markers",p,2,a.stream().filter(q->isExposed(mc,q)).limit(12).toList()));
+                else if(cfg.hazardLowConfidence)out.add(new Hazard("Unusual exposed banner/sign arrangement",p,1,a.stream().filter(q->isExposed(mc,q)).limit(12).toList()));
+            }
+            var objects=new ArrayList<BlockPos>();objects.addAll(stands);objects.addAll(carts);
+            if(cfg.hazardLowConfidence)for(var a:cluster(objects,5,12))out.add(new Hazard("Unusual entity concentration",a.stream().min(dist).orElseThrow(),1,a.stream().limit(12).toList()));
         }
         out.removeIf(h->!AssistantClient.inRange(h.pos));
-        out.sort(Comparator.comparingDouble(h->h.pos.getSquaredDistance(origin)));
+        out.sort(Comparator.<Hazard>comparingDouble(h->h.pos.getSquaredDistance(origin)).thenComparing(Comparator.comparingInt(Hazard::confidence).reversed()));
         last=List.copyOf(out.subList(0,Math.min(32,out.size())));return last;
     }
 }
