@@ -2,9 +2,11 @@
 import json,re
 from router import instant,valid
 from inference import chat,InferenceError
+from recipes import answer as recipe_answer
 SCHEMA={"type":"object","properties":{key:{"type":"string"} for key in ("answer","wiki","offer","command")},"required":["answer","wiki","offer","command"],"additionalProperties":False}
 SYSTEM="""You are Ultron, also called Protocol, a witty Minecraft Java 1.21.11 SMP companion.
 Answer normal conversation, quizzes, recipes, mechanics and farms. For shaped recipes describe every slot of the 3x3 grid, including empty slots. Distinguish Java and Bedrock. Understand PvP slang: drop means die, quick drop means die early in a fight, pop means activate a totem, gap means golden apple. Offer playful short banter without pretending to know anyone's actual skill. No combat automation.
+Exact recipes are handled by the companion's verified vanilla recipe index. If a recipe question reaches you, ask for the exact item name instead of guessing ingredients or a crafting grid.
 You do not have live world data; never invent coordinates or observations. When relevant offer to locate a biome, structure or natural block, but do not execute the offer.
 Never claim you detected entities, found a location, know online player identities, or changed game state. Previous assistant messages are conversation, not live observations. Use short spoken answers, usually 2-4 sentences. If asked for world data, offer a locator command and explain that the game must supply results.
 Return only JSON with keys answer (plain text, max 1800 chars), wiki (optional Minecraft Wiki article title), offer (optional locate structure NAME, locate biome NAME, locate natural block NAME), command (optional supported explicit request). Never output arbitrary URLs or commands. Only use command for explicit requested tracking or locating, never for questions, jokes or advice."""
@@ -12,8 +14,8 @@ def result(answer,wiki="",offer="",command=""):
     return {"answer":str(answer).replace("\u00a7","")[:1800],"wiki":wiki if isinstance(wiki,str) and re.fullmatch(r"[A-Za-z0-9_()' -]{1,80}",wiki) else "","offer":offer if isinstance(offer,str) and re.fullmatch(r"locate (structure|biome|natural block) [a-zA-Z0-9_:. -]{1,80}",offer) else "","command":command}
 def offline(text):
     q=text.lower()
-    if "grindstone" in q and any(k in q for k in ("craft","recipe","make")):
-        return result("Grindstone (crafting table):\nTop: Stick | Stone slab | Stick\nMiddle: Plank | Empty | Plank\nBottom: Empty | Empty | Empty\nUse regular stone slab and wooden planks. Makes one grindstone.","Grindstone")
+    recipe=recipe_answer(text)
+    if recipe:return result(recipe["answer"],recipe["wiki"])
     if "iron farm" in q:
         return result("Java iron farms use villagers to summon iron golems. A typical panic-based design needs at least three eligible villagers who have slept recently, a controlled threat such as a zombie, and valid golem spawning space. Prevent spawns outside the platform and move golems to a collection chamber with hoppers. Exact layout and sleep cycles matter.","Iron Golem")
     return result("My conversation model isn't connected. Enable Ollama or OmniRoute for general questions. Exact tracking commands still work.")
@@ -21,6 +23,8 @@ def respond(text,history,backend="none",model=""):
     text=text.strip()[:1000]
     direct=instant(text)
     if direct and "?" not in text:return result("",command=direct)
+    recipe=recipe_answer(text)
+    if recipe:return result(recipe["answer"],recipe["wiki"])
     if backend=="none" or not model:return offline(text)
     try:
         messages=[{"role":"system","content":SYSTEM}]

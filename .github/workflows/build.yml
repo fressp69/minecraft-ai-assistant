@@ -25,7 +25,7 @@ jobs:
         with:
           gradle-version: '9.5.1'
       - name: Test Python intent routing
-        run: cd companion && python3 -m unittest discover -v && python3 -m py_compile assistant.py router.py vanilla_locator.py speaker.py conversation.py inference.py
+        run: cd companion && python3 -m unittest discover -v && python3 -m py_compile assistant.py router.py vanilla_locator.py speaker.py conversation.py inference.py recipes.py
       - run: gradle clean build --no-daemon --stacktrace
       - name: Validate standalone remapped JAR
         run: |
@@ -37,6 +37,7 @@ jobs:
           unzip -p "$jar" smpassistant.mixins.json
           unzip -l "$jar" | grep "smpassistant/companion/assistant.py"
           unzip -l "$jar" | grep "smpassistant/companion/inference.py"
+          unzip -l "$jar" | grep "smpassistant/companion/recipes-1.21.11.json"
           sha256sum "$jar"
       - name: Publish development build
         if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'

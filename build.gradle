@@ -17,9 +17,10 @@ processResources { inputs.property 'version', project.version; filesMatching('fa
 
 // Include the optional companion's source, not Python runtimes/native binaries.
 processResources {
-    from('companion') { into 'smpassistant/companion'; include '*.py', 'requirements.txt'; exclude 'test_*.py' }
+    from('companion') { into 'smpassistant/companion'; include '*.py', 'requirements.txt', 'recipes-1.21.11.json'; exclude 'test_*.py' }
     from('docs/VOICE.md') { into 'smpassistant/companion' }
     from('docs/OLLAMA.md') { into 'smpassistant/companion' }
 }
 
 processResources { from('docs/NEMOTRON.md') { into 'smpassistant/companion' } }
+processResources { from('docs/LOCAL_OLLAMA.md') { into 'smpassistant/companion' } }
