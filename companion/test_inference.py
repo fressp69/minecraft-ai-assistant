@@ -109,4 +109,9 @@ class InferenceTests(unittest.TestCase):
         call.return_value=json.dumps({"answer":"I can search.","command":"locate structure woodland mansion"})
         self.assertFalse(respond("Find a desert temple",[],"ollama","test")["command"])
 
+    @patch("conversation.chat")
+    def test_unrelated_locator_offer_is_discarded(self, call):
+        call.return_value=json.dumps({"answer":"Maybe gravity would win.","offer":"locate biome Cold"})
+        self.assertFalse(respond("Would Z4 quick drop?",[],"ollama","test")["offer"])
+
 if __name__=="__main__":unittest.main()

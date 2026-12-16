@@ -3,6 +3,12 @@ from conversation import respond,result
 from unittest.mock import patch
 import json,io
 class ConversationTests(unittest.TestCase):
+    @patch('conversation.chat',side_effect=AssertionError('Known iron farm explanation must bypass inference'))
+    def test_basic_iron_farm_is_grounded(self,chat):
+        r=respond('Ultron, how does an iron farm work?',[],'ollama','qwen2.5:3b')
+        self.assertIn('villagers',r['answer'])
+        self.assertIn('iron golems',r['answer'])
+        self.assertFalse(r['command'])
     def test_grindstone(self):
         r=respond("how do I craft a grindstone?",[])
         self.assertIn("Stick | Stone slab | Stick",r["answer"])

@@ -17,7 +17,7 @@ def offline(text):
     recipe=recipe_answer(text)
     if recipe:return result(recipe["answer"],recipe["wiki"])
     if "iron farm" in q:
-        return result("Java iron farms use villagers to summon iron golems. A typical panic-based design needs at least three eligible villagers who have slept recently, a controlled threat such as a zombie, and valid golem spawning space. Prevent spawns outside the platform and move golems to a collection chamber with hoppers. Exact layout and sleep cycles matter.","Iron Golem")
+        return result("Java iron farms collect iron dropped by iron golems summoned by villagers. A typical panic-based design uses at least three eligible villagers who have slept recently, a controlled threat such as a zombie, and valid spawning space. Nearby or recently summoned golems can prevent another summon. Move golems away to a killing chamber and collect their drops with hoppers. Exact layout and sleep cycles matter.","Iron Golem")
     return result("My conversation model isn't connected. Enable Ollama or OmniRoute for general questions. Exact tracking commands still work.")
 def respond(text,history,backend="none",model=""):
     text=text.strip()[:1000]
@@ -25,6 +25,8 @@ def respond(text,history,backend="none",model=""):
     if direct and "?" not in text:return result("",command=direct)
     recipe=recipe_answer(text)
     if recipe:return result(recipe["answer"],recipe["wiki"])
+    question=re.sub(r"(?i)^(?:(?:hey\s+)?(?:protocol|ultron))\b[,: ]*","",text).strip().rstrip(".!?")
+    if re.fullmatch(r"(?i)(?:how does (?:an? |the )?iron farm work|what is an? iron farm|explain (?:an? |the )?iron farm)",question):return offline(text)
     if backend=="none" or not model:return offline(text)
     try:
         messages=[{"role":"system","content":SYSTEM}]
@@ -57,10 +59,15 @@ def respond(text,history,backend="none",model=""):
             if target and target[1].replace("minecraft:","").replace("_"," ").casefold() not in text.replace("_"," ").casefold():cmd=""
             if cmd:return result("",command=cmd)
         answer=obj.get("answer") or "Would you like me to search?"
+        if offer:
+            target=re.fullmatch(r"locate (?:structure|biome|natural block) (.+)",offer)
+            if not target or target[1].replace("minecraft:","").replace("_"," ").casefold() not in text.replace("_"," ").casefold():offer=""
         # No world observations enter the model API. Suppress apparent live results.
         if re.search(r"(?i)(?:\b[xyz]\s*[:=]\s*-?\d|\bcoordinates?\s*(?:are|:|at)|-?\d+\s*,\s*-?\d+\s*,\s*-?\d+|\b(?:I|I've|we)\s+(?:have\s+)?(?:found|detected|located|spotted)\b|\b(?:nearest|closest)\b.{0,70}\b(?:is at|at coordinates|blocks away)\b)",answer):
             answer="I don't have live world observations. Use the mod's locator or tracking controls for actual results."
-        return result(answer,obj.get("wiki",""),offer)
+        wiki=obj.get("wiki","")
+        if not set(re.findall(r"[a-z]{3,}",wiki.casefold())) & set(re.findall(r"[a-z]{3,}",text.casefold())):wiki=""
+        return result(answer,wiki,offer)
     except InferenceError as exc:
         r=offline(text)
         return result(r["answer"]+"\n"+str(exc),r["wiki"])

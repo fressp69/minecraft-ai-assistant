@@ -31,7 +31,9 @@ def request(url, payload=None, timeout=30, headers=None):
                     403: "Cloud access denied. Check your Ollama account.",
                     404: "Model unavailable. Refresh models or pull the selected local model.",
                         429: "Cloud usage limit reached. Check your Ollama balance."}
-        raise InferenceError(messages.get(exc.code, "Model service returned HTTP " + str(exc.code) + ".")) from None
+        message=messages.get(exc.code, "Model service returned HTTP " + str(exc.code) + ".")
+        exc.close()
+        raise InferenceError(message) from None
     except (OSError, ValueError) as exc:
         raise InferenceError("Model connection failed or timed out. Check the selected backend and model.") from None
 
