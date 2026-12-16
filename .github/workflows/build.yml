@@ -1,7 +1,7 @@
 name: Build Minecraft AI Assistant
 on:
   push:
-    branches: [main]
+    branches: [main, ollama-protocol-setup]
   workflow_dispatch:
 permissions:
   contents: write
@@ -24,7 +24,7 @@ jobs:
         with:
           gradle-version: '9.5.1'
       - name: Test Python intent routing
-        run: cd companion && python3 -m unittest test_router.py test_vanilla_locator.py test_voice.py test_conversation.py && python3 -m py_compile assistant.py router.py vanilla_locator.py speaker.py conversation.py
+        run: cd companion && python3 -m unittest test_router.py test_vanilla_locator.py test_voice.py test_conversation.py test_ollama.py && python3 -m py_compile assistant.py router.py vanilla_locator.py speaker.py conversation.py launch.py benchmark.py
       - run: gradle clean build --no-daemon --stacktrace
       - name: Validate standalone remapped JAR
         run: |
@@ -37,7 +37,7 @@ jobs:
           unzip -l "$jar" | grep "smpassistant/companion/assistant.py"
           sha256sum "$jar"
       - name: Publish development build
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ollama-protocol-setup'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
