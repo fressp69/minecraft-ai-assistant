@@ -32,9 +32,15 @@ def instant(text):
     if search:return "locate "+("structure " if search[1]=="ancient city" else "biome ")+search[1]
     return None
 
+def feature_intent(text):
+    q=re.sub(r"(?i)^(?:(?:hey\s+)?(?:protocol|ultron))\b[,: ]*","",text.strip()).rstrip(".!?")
+    q=re.sub(r"(?i)^(?:please\s+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?","",q)
+    return not re.search(r"(?i)\b(?:jokes?|funny|banter|story|quick drop)\b",q) and bool(re.match(r"(?i)^(?:highlight|track|locate|find|show|list|hide|mute|enable|disable|turn|stop|open|add|mark|confirm|hazards)\b",q))
+
 def route(text, backend="none", model=""):
     direct=instant(text)
     if direct:return direct
+    if not feature_intent(text):return text
     if backend=="none" or not model:return text
     prompt=("Convert the user's Minecraft SMP request to exactly one allowed plain-text command. "
             "No other action, no Markdown, no fabricated names or locations. "
@@ -48,6 +54,14 @@ def route(text, backend="none", model=""):
         prompt+=" Return a JSON object with one string field command, using UNKNOWN when unrelated."
         candidate=json.loads(chat([{"role":"system","content":prompt},{"role":"user","content":text}],backend,model,schema,0,120))["command"].strip().rstrip(".!?")
         if not valid(candidate):return text
+        # A model may fix syntax, not select an unrelated target or toggle group.
+        target=re.fullmatch(r"(?:highlight (?:entity|block)|locate (?:structure|biome|natural block|vanilla structure|vanilla biome)) (.+)",candidate,re.I)
+        source=text.casefold().replace("minecraft:","").replace("_"," ").replace("wolves","wolf").replace("people","player")
+        if target:
+            name=target[1].casefold().replace("minecraft:","").replace("_"," ")
+            if not re.search(r"(?<![a-z0-9_])"+re.escape(name)+r"(?:s|es)?(?![a-z0-9_])",source):return text
+        subjects={"highlight players":"player","highlight hostile mobs":"hostile","hazards on":"hazard","hazards off":"hazard","open settings":"settings","open assistant":"assistant","hide players":"player","hide hostile mobs":"hostile"}
+        if candidate.casefold() in subjects and subjects[candidate.casefold()] not in source:return text
         # Never let a model invent the identity being classified or confirmed.
         m=re.fullmatch(r"(?:add|mark|track|confirm)\s+(\S+)(?:\s+.*)?",candidate,re.I)
         if m and not re.search(r"(?<![A-Za-z0-9_])"+re.escape(m.group(1))+r"(?![A-Za-z0-9_])",text,re.I):return text

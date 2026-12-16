@@ -9,6 +9,10 @@ final class VanillaLocator {
     private static boolean busy;
     static void search(String kind,String name){
         var mc=AssistantClient.MC;var cfg=AssistantClient.CFG;
+        if(kind.equals("block")){
+            var id=net.minecraft.util.Identifier.tryParse(AssistantClient.normalize(name));
+            if(id==null||!net.minecraft.registry.Registries.BLOCK.containsId(id)){AssistantClient.say("That target is not a registered block. Entity tracking uses loaded world data, without a seed.");return;}
+        }
         String seed=cfg.seeds.get(AssistantClient.scope);
         if(seed==null){AssistantClient.say("Set the seed first.");return;}
         if(!cfg.voiceEnabled||cfg.voiceToken.isBlank()){AssistantClient.say("Enable the local companion to use the vanilla prediction engine.");return;}

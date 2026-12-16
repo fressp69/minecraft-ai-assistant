@@ -20,6 +20,7 @@ final class Conversation {
     }
     static void confirmation(String text){add("assistant",text);chat(text);}
     static boolean hasOffer(){return !offer.isEmpty()&&System.currentTimeMillis()<=offerUntil;}
+    static void cancelOffer(){offer="";offerUntil=0;}
     static boolean accept(String text){
         if(offer.isEmpty()||System.currentTimeMillis()>offerUntil){offer="";return false;}
         String q=text.strip().toLowerCase(Locale.ROOT).replaceFirst("[.!?]+$","");
@@ -28,6 +29,7 @@ final class Conversation {
         String command=offer;offer="";request(command,false);return true;
     }
     static void answer(String answer,String wiki,String suggested,boolean speak){
+        if(CFG.casual())suggested="";
         if(!answer.isBlank()){confirmation(answer);if(speak)ActionBar.show("Reply available in Prompt or chat.");}
         if(wiki.matches("[A-Za-z0-9_()' -]{1,80}")){
             String slug=wiki.trim().replace(' ','_').replace("'","%27");
@@ -45,6 +47,6 @@ final class Conversation {
     static void submit(String text,boolean speak){
         if(text.isBlank())return;
         add("user",text);
-        request(text,true,speak);
+        submitInput(text,speak);
     }
 }

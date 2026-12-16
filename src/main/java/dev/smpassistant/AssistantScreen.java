@@ -78,7 +78,7 @@ final class AssistantScreen extends Screen {
         switch(page){
             case OVERVIEW -> {
                 heading("REQUEST",109);field("request",80,123,480,"","Type a request...");
-                button(80,149,235,"Run request",()->request(val("request")));
+                button(80,149,235,"Run request",()->Conversation.submit(val("request"),true));
                 button(325,149,235,"Stop tracking",()->request("stop tracking"));
                 toggle(80,176,235,"Allow on this SMP",AssistantClient::allowed,()->{if(!connected()||MC.isInSingleplayer())return;if(!CFG.allowedServers.add(scope))CFG.allowedServers.remove(scope);CFG.save();clear();hazards=false;});
                 line(80,207,470,"Client-only / no combat automation",MUTED);
@@ -150,7 +150,7 @@ final class AssistantScreen extends Screen {
                 line(80,263,480,"Text needs Python only. Voice setup: exported VOICE.md.",MUTED);
             }
             case PROMPT -> {
-                heading("TALK TO ULTRON",109);box(80,123,480,120);
+                dynamic(80,109,480,()->"ULTRON / "+(CFG.casual()?"CASUAL":"AWARE"),GOLD);box(80,123,480,120);
                 field("prompt",80,250,395,"","Ask anything about Minecraft...");
                 button(485,250,75,"ENTER",this::submitPrompt);
                 line(80,282,365,"Scroll conversation  /  Wiki links in local chat",MUTED);

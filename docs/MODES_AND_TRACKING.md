@@ -1,0 +1,27 @@
+# Ultron modes and tracking scope
+
+`/ultron aware` selects feature commands. This is the default for new and existing configs without a mode. `/ultron casual` selects conversation, jokes and explanations. `/ultron` reports the active mode. Selection is saved in `config/smpassistant.json` and survives restarting Minecraft.
+
+The mode applies to voice input, the Prompt tab, the Overview request field and `/assistant REQUEST`. Directly operated GUI controls and existing manual `/track` commands remain available. Switching modes does not turn off existing tracking/hazard settings. It clears pending confirmations/search offers and ignores old model responses, so a delayed response cannot execute after the switch.
+
+- **Aware:** exact feature requests run deterministically. Other feature phrasing uses the bounded command interpreter, never the conversation model. Jokes, greetings and knowledge questions receive no conversational reply. Ignored voice input is silently acknowledged so microphone input can resume.
+- **Casual:** feature-shaped requests receive a mode reminder. Chat model commands and locator offers are discarded in both Python and Java, including when an older companion is running. Verified recipe answers remain available as conversation. The model cannot change game features through this path.
+
+## Tracking examples
+
+| Request in aware mode | Behavior |
+| --- | --- |
+| `find the nearest villagers` | Track currently loaded villager entities; no seed or AI model needed. |
+| `locate natural block minecraft:villager` | Correct the wrong type using Minecraft's entity registry, then use loaded entity tracking. |
+| `track diamond ore in my render distance` | Search loaded chunks within the configured render distance only; never start a seed search. |
+| `find diamond ore within my view distance` | Same loaded-only scope. `near me`, `around me` and explicit loaded-block scope also restrict it. |
+| `track diamond ore` | Enable loaded-block tracking and also attempt the existing natural-generation predictor. |
+| `locate natural block diamond ore` | Include loaded tracking plus natural prediction, unless render-distance-only scope is stated. |
+| `highlight block diamond ore` | Preserve the existing explicit loaded-block GUI command. |
+| `track TNT` | Ask whether the block or primed TNT entity is meant; both registry types exist. |
+
+Targets are checked against the actual entity/block registries before any seed request. Known plural names are resolved against the registries rather than guessed. Unknown names are rejected. Entities can only be tracked while actually loaded and non-invisible; this is not a global entity locator. Loaded block results use the existing bounded scanner and update over time as chunks load/unload.
+
+Natural-block results remain predictions and retain the existing requirements: a manually supplied world seed, local companion, exact-version vanilla prediction setup and required user EULA acceptance. If the seed is absent, loaded-block tracking stays active and only the natural search is skipped. Unavailable prediction services do not disable loaded tracking. Server/world settings can make natural predictions differ from actual terrain.
+
+The updated scripts export into `config/smpassistant-companion-v7`, preserving earlier edited exports. Stop the old companion before starting the new one. Fabric 1.21.11, Java 21 and existing per-SMP opt-in permissions remain unchanged.

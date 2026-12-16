@@ -38,12 +38,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         global FOLLOWUP_UNTIL
         if not self.authorized(): return self.send_json({},403)
-        if self.path not in ("/reply","/interpret","/locate","/stop","/chat"): return self.send_json({},404)
+        if self.path not in ("/reply","/interpret","/locate","/stop","/chat","/ack"): return self.send_json({},404)
         try:
             length=int(self.headers.get("Content-Length","0"))
             if not 0<length<=32768: return self.send_json({},400)
             body=json.loads(self.rfile.read(length))
+            if self.path=="/ack":
+                PENDING.clear()
+                return self.send_json({"ok":True})
             if self.path=="/stop":
+                PENDING.clear()
                 STOP_SPEECH.set()
                 while True:
                     try:REPLIES.get_nowait()
@@ -57,8 +61,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if self.path=="/chat":
                 history=body.get("history",[])
                 if not isinstance(history,list):return self.send_json({},400)
+                mode=body.get("mode","mixed")
+                if mode not in ("mixed","casual","aware"):return self.send_json({},400)
                 if not INFERENCE.acquire(blocking=False):return self.send_json({"answer":"I'm still processing the previous request.","wiki":"","offer":"","command":""})
-                try:return self.send_json(respond(text,history,BACKEND,MODEL))
+                try:return self.send_json(respond(text,history,BACKEND,MODEL,mode))
                 finally:INFERENCE.release()
             if self.path=="/interpret":
                 return self.send_json({"text":route(text[:200],BACKEND,MODEL)})

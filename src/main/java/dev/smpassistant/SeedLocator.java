@@ -11,6 +11,7 @@ final class SeedLocator {
     private static final Map<String,Integer> TYPES=Map.ofEntries(
         Map.entry("desert pyramid",1),Map.entry("desert temple",1),Map.entry("jungle temple",2),Map.entry("swamp hut",3),Map.entry("igloo",4),Map.entry("village",5),Map.entry("ocean ruin",6),Map.entry("shipwreck",7),Map.entry("ocean monument",8),Map.entry("woodland mansion",9),Map.entry("pillager outpost",10),Map.entry("ruined portal",11),Map.entry("nether ruined portal",12),Map.entry("ancient city",13),Map.entry("buried treasure",14),Map.entry("mineshaft",15),Map.entry("trail ruins",23),Map.entry("trial chambers",24));
     static boolean busy;
+    static boolean recognizes(String name){return TYPES.containsKey(name.replace('_',' '))||Set.of("stronghold","fortress","nether_fortress","bastion","bastion_remnant","end_city").contains(name);}
     static void search(String input,MinecraftClient mc){
         String name=input.trim().replace('_',' ');Integer type=TYPES.get(name);
         if(type==null){VanillaLocator.search("structure",name);return;}

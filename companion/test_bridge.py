@@ -34,4 +34,15 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(obj["command"],"locate structure ancient city")
         self.assertEqual(obj["answer"],"")
 
+    def test_http_casual_cannot_change_features(self):
+        request=urllib.request.Request(self.base+"/chat",data=json.dumps({"text":"highlight players","history":[],"mode":"casual"}).encode(),headers={"Authorization":"Bearer "+assistant.TOKEN,"Content-Type":"application/json"})
+        with urllib.request.urlopen(request) as response:obj=json.load(response)
+        self.assertEqual(obj["command"],"");self.assertEqual(obj["offer"],"")
+
+    def test_ack_releases_ignored_voice_request_without_speech(self):
+        assistant.PENDING.set()
+        request=urllib.request.Request(self.base+"/ack",data=b'{}',headers={"Authorization":"Bearer "+assistant.TOKEN,"Content-Type":"application/json"})
+        with urllib.request.urlopen(request) as response:self.assertEqual(response.status,200)
+        self.assertFalse(assistant.PENDING.is_set())
+
 if __name__=="__main__":unittest.main()

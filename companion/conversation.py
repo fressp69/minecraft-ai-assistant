@@ -1,6 +1,6 @@
 """Ultron conversational backend. No unrestricted tool execution."""
 import json,re
-from router import instant,valid
+from router import instant,valid,route,feature_intent
 from inference import chat,InferenceError
 from recipes import answer as recipe_answer
 SCHEMA={"type":"object","properties":{key:{"type":"string"} for key in ("answer","wiki","offer","command")},"required":["answer","wiki","offer","command"],"additionalProperties":False}
@@ -19,17 +19,24 @@ def offline(text):
     if "iron farm" in q:
         return result("Java iron farms collect iron dropped by iron golems summoned by villagers. A typical panic-based design uses at least three eligible villagers who have slept recently, a controlled threat such as a zombie, and valid spawning space. Nearby or recently summoned golems can prevent another summon. Move golems away to a killing chamber and collect their drops with hoppers. Exact layout and sleep cycles matter.","Iron Golem")
     return result("My conversation model isn't connected. Enable Ollama or OmniRoute for general questions. Exact tracking commands still work.")
-def respond(text,history,backend="none",model=""):
+def respond(text,history,backend="none",model="",mode="mixed"):
     text=text.strip()[:1000]
+    if mode=="aware":
+        if not feature_intent(text) and not instant(text):return result("")
+        command=route(text,backend,model)
+        return result("",command=command) if valid(command) else result("")
     direct=instant(text)
-    if direct and "?" not in text:return result("",command=direct)
+    if mode=="casual" and (direct or feature_intent(text)):return result("I'm in casual mode. Use /ultron aware to control features.")
+    if mode!="casual" and direct and "?" not in text:return result("",command=direct)
     recipe=recipe_answer(text)
     if recipe:return result(recipe["answer"],recipe["wiki"])
     question=re.sub(r"(?i)^(?:(?:hey\s+)?(?:protocol|ultron))\b[,: ]*","",text).strip().rstrip(".!?")
     if re.fullmatch(r"(?i)(?:how does (?:an? |the )?iron farm work|what is an? iron farm|explain (?:an? |the )?iron farm)",question):return offline(text)
     if backend=="none" or not model:return offline(text)
     try:
-        messages=[{"role":"system","content":SYSTEM}]
+        prompt=SYSTEM
+        if mode=="casual":prompt+="\nCASUAL MODE: Only chat, jokes, explanations and banter. Never enable, disable, locate, track or change any game feature. Never suggest console or summon commands. Always set command and offer to empty strings. Do not claim a feature changed."
+        messages=[{"role":"system","content":prompt}]
         for t in history[-12:]:
             if isinstance(t,dict) and t.get("role") in ("user","assistant") and isinstance(t.get("content"),str):
                 messages.append({"role":t["role"],"content":t["content"][:1000]})
@@ -43,6 +50,7 @@ def respond(text,history,backend="none",model=""):
         if not offer and isinstance(obj.get("command"),str) and obj["command"].startswith("locate "):offer=obj["command"]
         # Restore natural language control for explicitly phrased requests, without allowing a model to guess a player identity.
         cmd=obj.get("command","")
+        if mode=="casual":cmd="";offer=""
         if not isinstance(cmd,str) or not valid(cmd) or not re.match(r"(?i)^(?:please\s+)?(?:highlight|track|show|hide|enable|disable|turn|stop|open|locate|find)\b",text) or "?" in text or re.match(r"(?i)^(add|mark|track|confirm)\s",cmd):cmd=""
         if cmd:
             # Conversation may suggest an allowlisted command only when its subject

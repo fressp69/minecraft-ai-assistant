@@ -6,7 +6,7 @@ import java.nio.file.*;
 import java.util.*;
 final class Settings {
     private static final Gson GSON=new GsonBuilder().setPrettyPrinting().create();
-    private static final Path PATH=FabricLoader.getInstance().getConfigDir().resolve("smpassistant.json");
+    private static Path configPath(){return FabricLoader.getInstance().getConfigDir().resolve("smpassistant.json");}
     Set<String> allowedServers=new HashSet<>();
     Map<String,Set<String>> allies=new HashMap<>();
     Map<String,String> seeds=new HashMap<>();
@@ -22,6 +22,10 @@ final class Settings {
     String voiceToken="";
     String aiBackend="ollama",aiModel="qwen2.5:3b";
     boolean companionVoice=false;
-    static Settings load(){try{if(Files.isRegularFile(PATH)){var raw=com.google.gson.JsonParser.parseString(Files.readString(PATH)).getAsJsonObject();Settings s=GSON.fromJson(raw,Settings.class);if(s!=null){if(s.allowedServers==null)s.allowedServers=new HashSet<>();if(s.allies==null)s.allies=new HashMap<>();if(s.seeds==null)s.seeds=new HashMap<>();if(s.voiceToken==null)s.voiceToken="";if(!raw.has("hudLayoutVersion")||s.hudLayoutVersion<2)s.resetHud();return s;}}}catch(Exception e){System.err.println("SMP Assistant settings: "+e);}return new Settings();}
-    void save(){try{Files.createDirectories(PATH.getParent());Path tmp=PATH.resolveSibling(PATH.getFileName()+".tmp");Files.writeString(tmp,GSON.toJson(this));Files.move(tmp,PATH,StandardCopyOption.REPLACE_EXISTING);}catch(Exception e){System.err.println("SMP Assistant settings: "+e);}}
+    String interactionMode="aware";
+    boolean casual(){return "casual".equals(interactionMode);}
+    static Settings load(){return load(configPath());}
+    static Settings load(Path path){try{if(Files.isRegularFile(path)){var raw=com.google.gson.JsonParser.parseString(Files.readString(path)).getAsJsonObject();Settings s=GSON.fromJson(raw,Settings.class);if(s!=null){if(s.allowedServers==null)s.allowedServers=new HashSet<>();if(s.allies==null)s.allies=new HashMap<>();if(s.seeds==null)s.seeds=new HashMap<>();if(s.voiceToken==null)s.voiceToken="";if(!"casual".equals(s.interactionMode))s.interactionMode="aware";if(!raw.has("hudLayoutVersion")||s.hudLayoutVersion<2)s.resetHud();return s;}}}catch(Exception e){System.err.println("SMP Assistant settings: "+e);}return new Settings();}
+    void save(){save(configPath());}
+    void save(Path path){try{Files.createDirectories(path.getParent());Path tmp=path.resolveSibling(path.getFileName()+".tmp");Files.writeString(tmp,GSON.toJson(this));Files.move(tmp,path,StandardCopyOption.REPLACE_EXISTING);}catch(Exception e){System.err.println("SMP Assistant settings: "+e);}}
 }
