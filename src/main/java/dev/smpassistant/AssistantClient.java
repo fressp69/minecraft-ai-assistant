@@ -29,6 +29,7 @@ public final class AssistantClient implements ClientModInitializer {
     static final VoiceBridge VOICE = new VoiceBridge();
     static boolean players, hostile, hazards;
     static String entityFilter="", blockFilter="";
+    static String previousSearch="";
     static String message="Ready";
     static String hazardMessage="";
     static long messageUntil;
@@ -75,11 +76,11 @@ public final class AssistantClient implements ClientModInitializer {
         while(stop.wasPressed()){clear();hazards=false;}
         if(world!=MC.world){
             world=MC.world;scope=serverScope();clear();choices=List.of();choiceNames=List.of();hazards=false;
-            lastAlertKey="";lastAlert=0;announced.clear();VOICE.reset();
+            lastAlertKey="";lastAlert=0;announced.clear();previousSearch="";VOICE.reset();
         }
         if(!connected())return;
         if(!choices.isEmpty()&&System.currentTimeMillis()>choiceExpiry){choices=List.of();choiceNames=List.of();}
-        String actualScope=serverScope();if(!actualScope.equals(scope)){scope=actualScope;clear();hazards=false;choices=List.of();VOICE.reset();}
+        String actualScope=serverScope();if(!actualScope.equals(scope)){scope=actualScope;clear();hazards=false;choices=List.of();previousSearch="";VOICE.reset();}
         VOICE.tick();
         if(!allowed()){entityTargets=List.of();SCAN.clear();return;}
         ticks++;
@@ -87,7 +88,7 @@ public final class AssistantClient implements ClientModInitializer {
         SCAN.tick(MC,blockFilter,hazards);
         if(hazards&&ticks%10==0)checkHazards();
     }
-    static void clear(){players=false;hostile=false;entityFilter="";blockFilter="";entityTargets=List.of();SCAN.clear();hazardMessage="";}
+    static void clear(){previousSearch="";players=false;hostile=false;entityFilter="";blockFilter="";entityTargets=List.of();SCAN.clear();hazardMessage="";}
     static void say(String text){message=text;messageUntil=System.currentTimeMillis()+12000;VOICE.reply(text);}
     static boolean requireAllowed(){if(allowed())return true;say("Enable assistance for this permitted SMP in settings first.");return false;}
     static void refreshEntities(){
@@ -140,6 +141,8 @@ public final class AssistantClient implements ClientModInitializer {
     static void request(String raw){request(raw,true);}
     static void request(String raw,boolean allowInterpret){
         String s=raw.trim().replaceFirst("[.!?]+$","");String q=s.toLowerCase(Locale.ROOT);
+        if(q.startsWith("what about ")&&!previousSearch.isEmpty()){request(previousSearch+s.substring(11),false);return;}
+        if(q.startsWith("same for ")&&!previousSearch.isEmpty()){request(previousSearch+s.substring(9),false);return;}
         if(q.equals("stop speaking")||q.equals("mute response")){VOICE.stopSpeech();return;}
         if(q.equals("open settings")||q.equals("open assistant")||q.equals("show my allies")){MC.setScreen(new AssistantScreen(q.equals("show my allies")?"PLAYERS":"OVERVIEW"));say("Assistant opened.");return;}
         if(q.startsWith("confirm ")){confirm(s.substring(8).trim());return;}
@@ -156,13 +159,13 @@ public final class AssistantClient implements ClientModInitializer {
         if(q.equals("hazards on")){hazards=true;say("Hazard detection enabled.");return;}
         if(q.equals("highlight players")){players=true;say("Tracking players.");return;}
         if(q.equals("highlight hostile mobs")){hostile=true;say("Tracking hostile mobs.");return;}
-        if(q.startsWith("highlight entity ")){entityFilter=normalize(q.substring(17));refreshEntities();say("Tracking "+entityFilter);return;}
-        if(q.startsWith("highlight block ")){var id=Identifier.tryParse(normalize(q.substring(16)));if(id==null||!Registries.BLOCK.containsId(id)){say("Unknown block.");return;}blockFilter=id.toString();SCAN.clear();say("Tracking "+blockFilter);return;}
-        if(q.startsWith("locate structure ")){SeedLocator.search(q.substring(17),MC);return;}
-        if(q.startsWith("locate biome ")){BiomeLocator.search(q.substring(13),MC);return;}
-        if(q.startsWith("locate natural block ")){VanillaLocator.search("block",q.substring(21));return;}
-        if(q.startsWith("locate vanilla structure ")){VanillaLocator.search("structure",q.substring(25));return;}
-        if(q.startsWith("locate vanilla biome ")){VanillaLocator.search("biome",q.substring(21));return;}
+        if(q.startsWith("highlight entity ")){previousSearch="highlight entity ";entityFilter=normalize(q.substring(17));refreshEntities();say("Tracking "+entityFilter);return;}
+        if(q.startsWith("highlight block ")){previousSearch="highlight block ";var id=Identifier.tryParse(normalize(q.substring(16)));if(id==null||!Registries.BLOCK.containsId(id)){say("Unknown block.");return;}blockFilter=id.toString();SCAN.clear();say("Tracking "+blockFilter);return;}
+        if(q.startsWith("locate structure ")){previousSearch="locate structure ";SeedLocator.search(q.substring(17),MC);return;}
+        if(q.startsWith("locate biome ")){previousSearch="locate biome ";BiomeLocator.search(q.substring(13),MC);return;}
+        if(q.startsWith("locate natural block ")){previousSearch="locate natural block ";VanillaLocator.search("block",q.substring(21));return;}
+        if(q.startsWith("locate vanilla structure ")){previousSearch="locate vanilla structure ";VanillaLocator.search("structure",q.substring(25));return;}
+        if(q.startsWith("locate vanilla biome ")){previousSearch="locate vanilla biome ";VanillaLocator.search("biome",q.substring(21));return;}
         if(q.equals("show players")){say("Online players: "+String.join(", ",names().keySet()));return;}
         if(q.equals("list allies")){say("Online allies: "+names().entrySet().stream().filter(e->CFG.allies.getOrDefault(scope,Set.of()).contains(e.getValue().toString())).map(Map.Entry::getKey).sorted().reduce((x,y)->x+", "+y).orElse("None"));return;}
         if(q.equals("hide players")){players=false;refreshEntities();say("Player tracking off.");return;}

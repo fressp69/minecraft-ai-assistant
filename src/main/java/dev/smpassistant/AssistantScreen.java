@@ -5,12 +5,14 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import java.util.*;
 import static dev.smpassistant.AssistantClient.*;
 
 final class AssistantScreen extends Screen {
     private enum Page { OVERVIEW, ENTITIES, BLOCKS, LOCATOR, PLAYERS, HAZARDS, VOICE, HUD }
-    private static final int BG=0xff171b21, PANEL=0xff222931, EDGE=0xff47535e, ACCENT=0xff8bdcff, MUTED=0xffaab5c0;
+    private static final int BG=0xff1b1b1b, PANEL=0xff292929, EDGE=0xff565656, ACCENT=0xffe6cb8a, MUTED=0xffb6b6b6;
     private Page page=Page.OVERVIEW;
     private int left,top,panel,heightPanel,navWidth,bodyX,bodyWidth;
     private int playerOffset;
@@ -31,13 +33,13 @@ final class AssistantScreen extends Screen {
     private String value(){return input==null?"":input.getText().trim();}
     @Override protected void init(){
         input=null;
-        panel=Math.min(448,width-12);heightPanel=Math.min(246,height-12);left=(width-panel)/2;top=(height-heightPanel)/2;
-        navWidth=Math.min(94,Math.max(66,panel/4));bodyX=left+navWidth+10;bodyWidth=panel-navWidth-18;
+        panel=Math.min(470,width-12);heightPanel=Math.min(250,height-12);left=(width-panel)/2;top=(height-heightPanel)/2;
+        navWidth=Math.min(112,Math.max(76,panel/4));bodyX=left+navWidth+10;bodyWidth=panel-navWidth-18;
         int navStep=Math.max(18,Math.min(24,(heightPanel-44)/8));
         for(int i=0;i<Page.values().length;i++){
             Page p=Page.values()[i];
             String n=p.name().substring(0,1)+p.name().substring(1).toLowerCase(Locale.ROOT);
-            button((p==page?"> ":"")+n,left+5,top+29+i*navStep,navWidth-10,()->{page=p;clearAndInit();});
+            button((p==page?"> ":"")+n,left+24,top+29+i*navStep,navWidth-29,()->{page=p;clearAndInit();});
         }
         int y=top+43;
         switch(page){
@@ -105,13 +107,18 @@ final class AssistantScreen extends Screen {
         c.fill(0,0,width,height,0x99000000);c.fill(left,top,left+panel,top+heightPanel,BG);
         c.drawStrokedRectangle(left,top,panel,heightPanel,EDGE);
         c.fill(left+1,top+1,left+panel-1,top+25,PANEL);c.fill(left+navWidth,top+25,left+navWidth+1,top+heightPanel-1,EDGE);
-        c.drawTextWithShadow(textRenderer,"MINECRAFT AI ASSISTANT",left+8,top+9,ACCENT);
+        c.drawTextWithShadow(textRenderer,"MINECRAFT AI ASSISTANT",left+26,top+9,ACCENT);
+        c.fill(left+2,top+2,left+panel-2,top+3,0xff81704e);
+        c.drawItem(new ItemStack(Items.COMPASS),left+5,top+5);
+        int navStep=Math.max(18,Math.min(24,(heightPanel-44)/8));
+        var icons=List.of(Items.COMPASS,Items.SPYGLASS,Items.GRASS_BLOCK,Items.MAP,Items.PLAYER_HEAD,Items.TNT,Items.NOTE_BLOCK,Items.PAINTING);
+        for(int i=0;i<icons.size();i++)c.drawItem(new ItemStack(icons.get(i)),left+6,top+31+i*navStep);
         line(c,page.name().replace('_',' '),top+30,ACCENT);
         int y=top+43;
         switch(page){
             case OVERVIEW -> {line(c,"Client-only / no combat automation",y+101,MUTED);line(c,"SMP permission is opt-in.",y+113,MUTED);}
             case ENTITIES -> {line(c,"Loaded, non-invisible entities only.",y+122,MUTED);line(c,"Green allies / white unknowns / red hostile.",y+134,MUTED);}
-            case BLOCKS -> {line(c,"Matches: "+SCAN.matches().size(),y+76,ACCENT);line(c,"Loaded chunks; nearest candidates capped.",y+88,MUTED);}
+            case BLOCKS -> {line(c,"Matches: "+SCAN.matches().size()+(SCAN.complete()?"":" (scanning)"),y+76,ACCENT);line(c,SCAN.status(),y+88,MUTED);line(c,"Loaded chunks only.",y+100,MUTED);}
             case LOCATOR -> {line(c,"SeedFinder + optional vanilla simulation.",y+122,MUTED);line(c,"Predictions are not live observations.",y+134,MUTED);}
             case PLAYERS -> {
                 if(!choices.isEmpty())line(c,"Confirm: "+String.join(", ",choiceNames),y+96,0xffffcc66);

@@ -18,6 +18,11 @@ final class ScanEngine {
     private final Set<Job> queued=new HashSet<>();
     private final Set<ChunkPos> known=new HashSet<>();
     private final Set<ChunkPos> dirtyMarkers=new LinkedHashSet<>();
+    private final Set<ChunkPos> changedChunks=new HashSet<>();
+    private boolean nearestComplete;
+    private long scanNanos,selectionNanos;
+    boolean complete(){return queue.isEmpty()&&nearestComplete;}
+    String status(){return queue.size()+" queued sections | "+(scanNanos/1000)+" us scan";}
     private int discovery;
     private final Map<ChunkPos,List<BlockPos>> markers=new HashMap<>();
     private List<BlockPos> nearest=List.of();
@@ -25,7 +30,7 @@ final class ScanEngine {
     private int cx=Integer.MIN_VALUE,cz,radius,tick;
     private String filter="";
     private boolean hazardMode;
-    void clear(){queue.clear();queued.clear();known.clear();dirtyMarkers.clear();hazardQueue.clear();hits.clear();markers.clear();nearest=List.of();last=List.of();cx=Integer.MIN_VALUE;}
+    void clear(){queue.clear();queued.clear();known.clear();dirtyMarkers.clear();changedChunks.clear();nearestComplete=false;hazardQueue.clear();hits.clear();markers.clear();nearest=List.of();last=List.of();cx=Integer.MIN_VALUE;}
     List<BlockPos> matches(){return nearest;}
     List<Hazard> lastHazards(){return last;}
     private List<ChunkPos> loaded(MinecraftClient mc){
@@ -51,16 +56,14 @@ final class ScanEngine {
     }
     void chunkChanged(ChunkPos p){
         if(cx==Integer.MIN_VALUE)return;
-        known.remove(p);
-        hits.keySet().removeIf(j->j.x==p.x&&j.z==p.z);
-        markers.remove(p);
-        dirtyMarkers.remove(p);
-        discovery=0;
+        changedChunks.add(p);discovery=0;
     }
     private void discover(MinecraftClient mc,BlockPos origin){
         var available=new LinkedHashSet<>(loaded(mc));
-        known.retainAll(available);
-        hits.keySet().removeIf(j->!available.contains(new ChunkPos(j.x,j.z)));
+        known.removeAll(changedChunks);known.retainAll(available);
+        hits.keySet().removeIf(j->{var p=new ChunkPos(j.x,j.z);return !available.contains(p)||changedChunks.contains(p);});
+        queue.removeIf(j->!available.contains(new ChunkPos(j.x,j.z)));queued.clear();queued.addAll(queue);
+        markers.keySet().removeAll(changedChunks);changedChunks.clear();
         markers.keySet().removeIf(p->!available.contains(p));
         for(var p:available)if(known.add(p)){
             var chunk=mc.world.getChunkManager().getChunk(p.x,p.z,ChunkStatus.FULL,false);
@@ -89,7 +92,7 @@ final class ScanEngine {
         }
         var id=block.isEmpty()?null:Identifier.tryParse(block);
         Block target=id==null?null:Registries.BLOCK.get(id);
-        long deadline=System.nanoTime()+1_500_000L;
+        long started=System.nanoTime(),deadline=started+1_500_000L;
         // Block entities are indexed by the chunk already; no palette walk for banners/signs.
         for(int n=0;hazards&&!hazardQueue.isEmpty()&&n<8&&System.nanoTime()<deadline;n++){
             var p=hazardQueue.removeFirst();var chunk=mc.world.getChunkManager().getChunk(p.x,p.z,ChunkStatus.FULL,false);
@@ -114,6 +117,7 @@ final class ScanEngine {
                 if(section.getBlockState(x,y,z).isOf(target))found.set((y<<8)|(z<<4)|x);
             if(found.isEmpty())hits.remove(j);else hits.put(j,found);
         }
+        scanNanos=System.nanoTime()-started;
         if(++tick%5==0)rebuildNearest(mc,origin);
     }
     static long lowerBound(int px,int py,int pz,int x,int y,int z){
@@ -128,10 +132,10 @@ final class ScanEngine {
         var jobs=new ArrayList<>(hits.keySet());
         java.util.function.ToLongFunction<Job> bound=j->lowerBound(origin.getX(),origin.getY(),origin.getZ(),j.x*16,mc.world.sectionIndexToCoord(j.section)*16,j.z*16);
         jobs.sort(Comparator.comparingLong(bound));
-        long deadline=System.nanoTime()+3_000_000L;
+        long started=System.nanoTime(),deadline=started+3_000_000L;nearestComplete=true;
         for(var j:jobs){
             if(best.size()==128&&bound.applyAsLong(j)>best.peek().getSquaredDistance(origin))break;
-            if(System.nanoTime()>deadline)break;
+            if(System.nanoTime()>deadline){nearestComplete=false;break;}
             if(!AssistantClient.inRange(new BlockPos(j.x*16,origin.getY(),j.z*16)))continue;
             var bits=hits.get(j);int y0=mc.world.sectionIndexToCoord(j.section)*16;
             for(int i=bits.nextSetBit(0);i>=0;i=bits.nextSetBit(i+1)){
@@ -139,7 +143,7 @@ final class ScanEngine {
                 if(best.size()<128)best.add(p);else if(distance.compare(p,best.peek())<0){best.poll();best.add(p);}
             }
         }
-        nearest=best.stream().sorted(distance).toList();
+        nearest=best.stream().sorted(distance).toList();selectionNanos=System.nanoTime()-started;
     }
     boolean isExposed(MinecraftClient mc,BlockPos p){
         // At least one adjacent air block connected to an open sky column or near the surface.
