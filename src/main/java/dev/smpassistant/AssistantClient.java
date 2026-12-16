@@ -185,7 +185,8 @@ public final class AssistantClient implements ClientModInitializer {
         int y=Math.max(4,Math.min(c.getScaledWindowHeight()-30,(int)(CFG.hudY*c.getScaledWindowHeight())));
         if(CFG.hudVisible){
             c.fill(x-3,y-3,x+116,y+25,0xc0182028);
-            c.drawTextWithShadow(MC.textRenderer,"SMP ASSISTANT",x,y,0xff75dfff);
+            String state=VOICE.status();Orb.draw(c,x+5,y+4,state);
+            c.drawTextWithShadow(MC.textRenderer,"SMP ASSISTANT",x+13,y,0xff75dfff);
             c.drawTextWithShadow(MC.textRenderer,"Entities "+entityTargets.size()+" | Blocks "+SCAN.matches().size(),x,y+11,0xffdddddd);
         }
         if(System.currentTimeMillis()<messageUntil){int sx=HudEditor.x(CFG.subtitleX,c.getScaledWindowWidth(),160),sy=HudEditor.y(CFG.subtitleY,c.getScaledWindowHeight(),12);c.drawTextWithShadow(MC.textRenderer,MC.textRenderer.trimToWidth(message,c.getScaledWindowWidth()-sx-4),sx,sy,0xffeeeeee);}

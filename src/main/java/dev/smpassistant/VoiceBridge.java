@@ -8,10 +8,12 @@ final class VoiceBridge {
     private final HttpClient http=HttpClient.newBuilder().connectTimeout(Duration.ofMillis(800)).build();
     private final Gson gson=new Gson();
     private boolean polling,interpreting;
+    private String state="offline";
+    String status(){return enabled()?(interpreting?"thinking":state):"disabled";}
     private int ticks;
     private long generation;
     private static final String BASE="http://127.0.0.1:8766";
-    void reset(){generation++;polling=false;interpreting=false;}
+    void reset(){generation++;polling=false;interpreting=false;state="offline";}
     private boolean enabled(){return AssistantClient.CFG.voiceEnabled&&!AssistantClient.CFG.voiceToken.isBlank();}
     private HttpRequest.Builder req(String path){return HttpRequest.newBuilder(URI.create(BASE+path)).timeout(Duration.ofSeconds(2)).header("Authorization","Bearer "+AssistantClient.CFG.voiceToken);}
     void tick(){
@@ -19,8 +21,8 @@ final class VoiceBridge {
         polling=true;long epoch=generation;
         http.sendAsync(req("/request").GET().build(),HttpResponse.BodyHandlers.ofString()).whenComplete((r,e)->AssistantClient.MC.execute(()->{
             if(epoch!=generation)return;polling=false;
-            if(!enabled()||!AssistantClient.connected()||e!=null||r.statusCode()!=200)return;
-            try{var o=JsonParser.parseString(r.body()).getAsJsonObject();String s=o.get("text").getAsString();if(!s.isBlank()&&s.length()<=200)AssistantClient.request(s,false);}catch(Exception ignored){}
+            if(!enabled()||!AssistantClient.connected()||e!=null||r.statusCode()!=200){state="offline";return;}
+            try{var o=JsonParser.parseString(r.body()).getAsJsonObject();state=o.has("state")?o.get("state").getAsString():"idle";String s=o.get("text").getAsString();if(!s.isBlank()&&s.length()<=200)AssistantClient.request(s,false);}catch(Exception ignored){}
         }));
     }
     boolean interpret(String s){

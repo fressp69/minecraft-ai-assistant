@@ -10,6 +10,7 @@ TOKEN = os.environ.get("SMP_ASSISTANT_TOKEN", "")
 REQUESTS = queue.Queue(maxsize=8)
 REPLIES = queue.Queue(maxsize=16)
 SPEAKING = threading.Event()
+LISTENING = threading.Event()
 PENDING = threading.Event()
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -23,7 +24,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.path!="/request": return self.send_json({},404)
         try: text=REQUESTS.get_nowait()
         except queue.Empty: text=""
-        self.send_json({"text":text})
+        self.send_json({"text":text,"state":"speaking" if SPEAKING.is_set() else "thinking" if PENDING.is_set() else "listening" if LISTENING.is_set() else "idle"})
     def do_POST(self):
         if not self.authorized(): return self.send_json({},403)
         if self.path not in ("/reply","/interpret","/locate"): return self.send_json({},404)
@@ -85,7 +86,7 @@ def listen(wake):
             a=audio_queue.get()
             if PENDING.is_set() and time.monotonic()-pending_since>15:PENDING.clear()
             if SPEAKING.is_set() or PENDING.is_set():
-                frames.clear();command.clear();armed=False;continue
+                frames.clear();command.clear();armed=False;LISTENING.clear();continue
             if not armed:
                 frames.append(a)
                 if len(frames)<20:continue
@@ -97,11 +98,11 @@ def listen(wake):
                     try:REQUESTS.put_nowait(route(remaining[:200],BACKEND,MODEL));PENDING.set();pending_since=time.monotonic()
                     except queue.Full:pass
                     continue
-                armed=True;silence=0;command=[];continue
+                armed=True;LISTENING.set();silence=0;command=[];continue
             command.append(a)
             silence=silence+1 if float(np.sqrt(np.mean(a*a)))<0.008 else 0
             if len(command)>=80 or (len(command)>=10 and silence>=8):
-                text=transcript(stt,np.concatenate(command));command=[];armed=False;frames.clear()
+                text=transcript(stt,np.concatenate(command));command=[];armed=False;LISTENING.clear();frames.clear()
                 if text:
                     try:REQUESTS.put_nowait(route(text.strip(" .!?")[:200],BACKEND,MODEL));PENDING.set();pending_since=time.monotonic()
                     except queue.Full:pass
