@@ -92,6 +92,9 @@ def speech_worker(online, voice):
         finally:SPEAKING.clear()
 
 def listen(wake,speaker=None):
+    wakes=[word.strip() for word in wake.split("|") if word.strip()]
+    if not wakes:raise ValueError("At least one wake word is required")
+    wake_pattern=re.compile(r"\b(?:"+"|".join(map(re.escape,wakes))+r")\b",re.I)
     global FOLLOWUP_UNTIL
     import numpy as np
     import sounddevice as sd
@@ -121,7 +124,7 @@ def listen(wake,speaker=None):
                 if len(frames)<20:continue
                 clip=np.concatenate(frames)
                 phrase=transcript(model,clip);frames.clear()
-                match=re.search(r"\b"+re.escape(wake)+r"\b",phrase,re.I)
+                match=wake_pattern.search(phrase)
                 if not match or (speaker is not None and not speaker.accepts(clip)):continue
                 remaining=phrase[match.end():].strip(" ,.!?")
                 if remaining:
@@ -141,7 +144,7 @@ def listen(wake,speaker=None):
 
 def main():
     global BACKEND,MODEL
-    p=argparse.ArgumentParser();p.add_argument("--wake",default="assistant");p.add_argument("--edge-tts",action="store_true");p.add_argument("--voice",default="en-US-ChristopherNeural");p.add_argument("--backend",choices=("none","ollama","omniroute"),default="none");p.add_argument("--model",default="");p.add_argument("--speaker-model");p.add_argument("--speaker-profile",default="speaker-owner.npy");p.add_argument("--speaker-threshold",type=float,default=.45);p.add_argument("--enroll-voice",action="store_true");args=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument("--wake",default="Protocol|Ultron",help="Wake words separated by |");p.add_argument("--edge-tts",action="store_true");p.add_argument("--voice",default="en-US-ChristopherNeural");p.add_argument("--backend",choices=("none","ollama","omniroute"),default="none");p.add_argument("--model",default="");p.add_argument("--speaker-model");p.add_argument("--speaker-profile",default="speaker-owner.npy");p.add_argument("--speaker-threshold",type=float,default=.45);p.add_argument("--enroll-voice",action="store_true");args=p.parse_args()
     BACKEND,MODEL=args.backend,args.model
     if not 0<args.speaker_threshold<1:p.error("Speaker threshold must be between 0 and 1.")
     if args.enroll_voice and not args.speaker_model:p.error("--speaker-model required for enrollment")

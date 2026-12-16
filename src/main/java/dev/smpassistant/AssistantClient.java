@@ -77,10 +77,12 @@ public final class AssistantClient implements ClientModInitializer {
         while(open.wasPressed())if(connected())MC.setScreen(new AssistantScreen());
         while(stop.wasPressed()){clear();hazards=false;}
         if(world!=MC.world){
+            ActionBar.clear();
             world=MC.world;scope=serverScope();clear();choices=List.of();choiceNames=List.of();hazards=false;
             lastAlertKey="";lastAlert=0;announced.clear();previousSearch="";locatorResult="No search yet.";VOICE.reset();
         }
         if(!connected())return;
+        ActionBar.tick();
         if(!choices.isEmpty()&&System.currentTimeMillis()>choiceExpiry){choices=List.of();choiceNames=List.of();}
         String actualScope=serverScope();if(!actualScope.equals(scope)){scope=actualScope;clear();hazards=false;choices=List.of();previousSearch="";locatorResult="No search yet.";VOICE.reset();}
         VOICE.tick();
@@ -91,7 +93,7 @@ public final class AssistantClient implements ClientModInitializer {
         if(hazards&&ticks%10==0)checkHazards();
     }
     static void clear(){previousSearch="";players=false;hostile=false;entityFilter="";blockFilter="";entityTargets=List.of();SCAN.clear();hazardMessage="";}
-    static void say(String text){message=text;messageUntil=System.currentTimeMillis()+12000;VOICE.reply(text);}
+    static void say(String text){message=text;ActionBar.show(text);VOICE.reply(text);}
     static boolean requireAllowed(){if(allowed())return true;say("Enable assistance for this permitted SMP in settings first.");return false;}
     static void refreshEntities(){
         ArrayList<Entity> found=new ArrayList<>();
@@ -142,7 +144,7 @@ public final class AssistantClient implements ClientModInitializer {
     static boolean ally(Entity e){return CFG.allies.getOrDefault(scope,Set.of()).contains(e.getUuidAsString());}
     static void request(String raw){request(raw,true);}
     static void request(String raw,boolean allowInterpret){
-        String s=raw.trim().replaceFirst("[.!?]+$","");String q=s.toLowerCase(Locale.ROOT);
+        String s=raw.trim().replaceFirst("(?i)^(?:protocol|ultron)\\b[,: ]*","").replaceFirst("[.!?]+$","");String q=s.toLowerCase(Locale.ROOT);
         if(q.startsWith("what about ")&&!previousSearch.isEmpty()){request(previousSearch+s.substring(11),false);return;}
         if(q.startsWith("same for ")&&!previousSearch.isEmpty()){request(previousSearch+s.substring(9),false);return;}
         if(q.equals("stop speaking")||q.equals("mute response")){VOICE.stopSpeech();return;}
@@ -185,7 +187,7 @@ public final class AssistantClient implements ClientModInitializer {
         announced.entrySet().removeIf(e->now-e.getValue()>120000);
         if(now-lastAlert>5000&&now-announced.getOrDefault(key,0L)>30000){
             lastAlert=now;announced.put(key,now);
-            message=hazardMessage;messageUntil=now+8000;
+            message=hazardMessage;ActionBar.show(hazardMessage);
             if(CFG.hazardSpeech)VOICE.reply(hazardMessage);
         }
     }
@@ -199,15 +201,11 @@ public final class AssistantClient implements ClientModInitializer {
             for(BlockPos p:SCAN.matches())if(inRange(p)&&Registries.BLOCK.getId(MC.world.getBlockState(p).getBlock()).toString().equals(blockFilter))MarkerRenderer.box(c,new Box(p),CFG.blockColor);
             if(hazards){int count=0;for(var h:SCAN.lastHazards())for(var p:h.evidence())if(count++<128&&inRange(p))MarkerRenderer.box(c,new Box(p),CFG.hazardColor);}
         }
-        int x=Math.max(4,Math.min(c.getScaledWindowWidth()-120,(int)(CFG.hudX*c.getScaledWindowWidth())));
-        int y=Math.max(4,Math.min(c.getScaledWindowHeight()-30,(int)(CFG.hudY*c.getScaledWindowHeight())));
-        if(CFG.hudVisible){
-            c.fill(x-3,y-3,x+116,y+25,0xc0182028);
-            String state=VOICE.status();Orb.draw(c,x+5,y+4,state);
-            c.drawTextWithShadow(MC.textRenderer,"SMP ASSISTANT",x+13,y,0xff75dfff);
-            c.drawTextWithShadow(MC.textRenderer,"Entities "+entityTargets.size()+" | Blocks "+SCAN.matches().size(),x,y+11,0xffdddddd);
+        int w=c.getScaledWindowWidth(),h=c.getScaledWindowHeight();
+        if(CFG.hudVisible)HudLayout.status(c,w,h,false);
+        if(!hazardMessage.isEmpty()&&hazards&&allowed()){
+            int hx=HudLayout.hazardX(w,h),hy=HudLayout.hazardY(w,h);
+            c.drawTextWithShadow(MC.textRenderer,MC.textRenderer.trimToWidth(hazardMessage,w-hx-4),hx,hy,0xffffaa33);
         }
-        if(System.currentTimeMillis()<messageUntil){int sx=HudEditor.x(CFG.subtitleX,c.getScaledWindowWidth(),160),sy=HudEditor.y(CFG.subtitleY,c.getScaledWindowHeight(),12);c.drawTextWithShadow(MC.textRenderer,MC.textRenderer.trimToWidth(message,c.getScaledWindowWidth()-sx-4),sx,sy,0xffeeeeee);}
-        if(!hazardMessage.isEmpty()&&hazards&&allowed()){int hx=HudEditor.x(CFG.hazardX,c.getScaledWindowWidth(),160),hy=HudEditor.y(CFG.hazardY,c.getScaledWindowHeight(),12);c.drawTextWithShadow(MC.textRenderer,MC.textRenderer.trimToWidth(hazardMessage,c.getScaledWindowWidth()-hx-4),hx,hy,0xffffaa33);}
     }
 }

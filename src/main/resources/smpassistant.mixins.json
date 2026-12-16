@@ -3,7 +3,8 @@
   "package": "dev.smpassistant.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "WorldChunkMixin"
+    "WorldChunkMixin",
+    "ActionBarAccessor"
   ],
   "injectors": {
     "defaultRequire": 1
