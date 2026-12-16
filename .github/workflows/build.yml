@@ -1,0 +1,41 @@
+name: Build Minecraft AI Assistant
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: assistant-build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.5.1'
+      - run: gradle clean build --no-daemon --stacktrace
+      - name: Validate standalone remapped JAR
+        run: |
+          set -euo pipefail
+          jar=build/libs/minecraft-ai-assistant-0.1.0-dev.jar
+          test -s "$jar"
+          unzip -t "$jar"
+          unzip -p "$jar" fabric.mod.json
+          sha256sum "$jar"
+      - name: Publish development build
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="assistant-dev-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" build/libs/minecraft-ai-assistant-0.1.0-dev.jar --target "$GITHUB_SHA" --prerelease --latest=false --title "Assistant development build $GITHUB_RUN_NUMBER" --notes "Compiled and unit-tested; incomplete development milestone, not a production release. Minecraft client testing not performed."
