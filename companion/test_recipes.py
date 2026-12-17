@@ -12,21 +12,22 @@ class RecipeTests(unittest.TestCase):
     @patch('conversation.chat',side_effect=AssertionError('Recipes must bypass inference'))
     def test_grindstone_even_with_model_connected(self,chat):
         r=respond('Ultron, how do I craft a grindstone?',[],'ollama','qwen2.5:3b')
-        self.assertIn('Stick | Stone slab | Stick',r['answer'])
-        self.assertIn('Any planks | Empty | Any planks',r['answer'])
-        self.assertIn('Bottom: Empty | Empty | Empty',r['answer'])
+        self.assertEqual(r['answer'],"It's 2 sticks, 1 stone slab, and 2 wooden planks.")
 
     def test_piston_and_shield_use_distinct_patterns(self):
         piston=answer('How do I craft a piston?')['answer']
-        self.assertIn('Top: Any planks | Any planks | Any planks',piston)
-        self.assertIn('Middle: Cobblestone | Iron ingot | Cobblestone',piston)
-        self.assertIn('Bottom: Cobblestone | Redstone | Cobblestone',piston)
+        self.assertEqual(piston,"It's 3 wooden planks, 4 cobblestone, 1 iron ingot, and 1 redstone dust.")
         shield=answer('Recipe for a shield')['answer']
-        self.assertIn('Top: Any wooden tool materials | Iron ingot | Any wooden tool materials',shield)
+        self.assertEqual(shield,"It's 6 wooden planks and 1 iron ingot.")
 
     def test_shapeless_and_furnace(self):
-        self.assertIn('Shapeless:',answer('How do I make a fire charge?')['answer'])
-        self.assertIn('Furnace:',answer('How do I make glass?')['answer'])
+        fire=answer('How do I make a fire charge?')['answer']
+        self.assertIn('1 (coal or charcoal)',fire)
+        self.assertIn('Makes 3 fire charges.',fire)
+        self.assertEqual(answer('How do I make glass?')['answer'],"It's 1 (sand or red sand). Use a furnace.")
+
+    def test_batch_count_is_distinct_from_ingredient_counts(self):
+        self.assertEqual(answer('recipe for torch')['answer'],"It's 1 (coal or charcoal) and 1 stick. Makes 4 torches.")
 
     def test_no_guess_for_unknown_item(self):
         self.assertIn("won't guess",answer('How do I craft a netherite elytra?')['answer'])
@@ -39,7 +40,9 @@ class RecipeTests(unittest.TestCase):
         for item in INDEX:
             with self.subTest(item=item):
                 reply=answer('recipe for '+item)
-                self.assertIn('vanilla Java 1.21.11',reply['answer'])
+                self.assertTrue(reply['answer'].startswith("It's "))
+                self.assertNotIn('|',reply['answer'])
+                self.assertNotIn('\n',reply['answer'])
                 self.assertLessEqual(len(reply['answer']),1800)
 
 if __name__=='__main__':unittest.main()

@@ -24,4 +24,19 @@ Targets are checked against the actual entity/block registries before any seed r
 
 Natural-block results remain predictions and retain the existing requirements: a manually supplied world seed, local companion, exact-version vanilla prediction setup and required user EULA acceptance. If the seed is absent, loaded-block tracking stays active and only the natural search is skipped. Unavailable prediction services do not disable loaded tracking. Server/world settings can make natural predictions differ from actual terrain.
 
-The updated scripts export into `config/smpassistant-companion-v7`, preserving earlier edited exports. Stop the old companion before starting the new one. Fabric 1.21.11, Java 21 and existing per-SMP opt-in permissions remain unchanged.
+The updated scripts export into `config/smpassistant-companion-v8`, preserving earlier edited exports. Stop the old companion before starting the new one. Fabric 1.21.11, Java 21 and existing per-SMP opt-in permissions remain unchanged.
+
+
+## Short recipes and feature phrases
+
+In casual mode, “How do I craft a grindstone?” replies: “It's 2 sticks, 1 stone slab, and 2 wooden planks.” Repeated ingredients are totaled, alternatives mean either ingredient, and recipes never display a grid. Batch recipes also state how many items they make.
+
+In aware mode, these phrases activate the same existing player toggle immediately, without an Ollama request:
+- “Hey Ultron, highlight surrounding players.”
+- “Show nearby players.”
+- “Turn on player highlighting.”
+- “Activate player outlines.”
+
+“Turn off player highlighting” or “stop highlighting surrounding players” disables it. “Show nearby monsters” enables hostile-mob highlighting. “Enable hazard warnings” and “turn off hazard detection” control hazards. Prefixes such as “could you please” are supported. “Show players” still lists online players.
+
+This is intent recognition with explicit phrase aliases, inspired by the requested Jarvis-style behavior; no Jarvis source was supplied or copied. Text and voice share `intent-aliases.json`. Full phrases must match; embedded mentions in questions or jokes are not aliases. Aware mode remains the saved default and casual mode cannot execute these phrases. All existing per-server permissions still apply.

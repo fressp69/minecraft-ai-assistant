@@ -11,11 +11,12 @@ class ModeTests(unittest.TestCase):
 
     @patch('conversation.chat',side_effect=AssertionError('Exact commands do not need a model'))
     def test_aware_direct_feature_command(self,chat):
-        self.assertEqual(respond('hazards on',[],'ollama','test','aware')['command'],'hazards on')
+        for text,command in [('hazards on','hazards on'),('hey ultron highlight surrounding players','highlight players'),('activate player outlines','highlight players')]:
+            self.assertEqual(respond(text,[],'ollama','test','aware')['command'],command)
 
     @patch('conversation.chat',side_effect=AssertionError('Casual commands must not invoke a model'))
     def test_casual_cannot_execute_explicit_actions(self,chat):
-        for text in ('hazards on','Add Z4 to our allies list','locate biome cherry grove','highlight players'):
+        for text in ('hazards on','Add Z4 to our allies list','locate biome cherry grove','highlight players','hey ultron highlight surrounding players','activate player outlines'):
             result=respond(text,[],'ollama','test','casual')
             self.assertFalse(result['command']);self.assertFalse(result['offer'])
 
@@ -29,6 +30,6 @@ class ModeTests(unittest.TestCase):
 
     def test_casual_keeps_verified_recipe_help(self):
         result=respond('How do I craft a grindstone?',[],mode='casual')
-        self.assertIn('Stone slab',result['answer']);self.assertFalse(result['command'])
+        self.assertIn('stone slab',result['answer']);self.assertFalse(result['command'])
 
 if __name__=='__main__':unittest.main()

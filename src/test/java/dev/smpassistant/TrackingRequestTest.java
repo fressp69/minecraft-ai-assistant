@@ -50,4 +50,22 @@ class TrackingRequestTest {
         assertTrue(TrackingRequest.featureIntent("can you please enable hazards"));
         assertTrue(TrackingRequest.featureIntent("list allies"));
     }
+    @Test void familiarPhrasesUseSharedAliases(){
+        for(String text:new String[]{"hey ultron highlight surrounding players","Ultron, could you please show nearby players?","turn on player highlighting","activate player outlines","outline all surrounding players"}){
+            assertEquals("highlight players",TrackingRequest.alias(text),text);
+            assertTrue(TrackingRequest.featureIntent(text),text);
+        }
+        assertEquals("hide players",TrackingRequest.alias("turn off player highlighting"));
+        assertEquals("highlight hostile mobs",TrackingRequest.alias("show nearby monsters"));
+        assertEquals("hide hostile mobs",TrackingRequest.alias("disable hostile mob tracking"));
+        assertEquals("hazards on",TrackingRequest.alias("enable hazard warnings"));
+        assertEquals("hazards off",TrackingRequest.alias("turn off hazard detection"));
+    }
+    @Test void aliasesDoNotChangePlayerListOrMatchEmbeddedRequests(){
+        for(String text:new String[]{"show players","tell a joke about highlighting players","highlight players and delete files","do not highlight surrounding players","could you explain player highlighting"})assertNull(TrackingRequest.alias(text),text);
+    }
+    @Test void surroundingVillagersStillResolveAsEntities(){
+        var target=parse("highlight surrounding villagers");
+        assertEquals(TrackingRequest.Kind.ENTITY,target.kind());assertTrue(target.loadedOnly());
+    }
 }

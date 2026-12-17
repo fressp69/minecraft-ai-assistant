@@ -11,7 +11,7 @@ class ConversationTests(unittest.TestCase):
         self.assertFalse(r['command'])
     def test_grindstone(self):
         r=respond("how do I craft a grindstone?",[])
-        self.assertIn("Stick | Stone slab | Stick",r["answer"])
+        self.assertEqual(r["answer"],"It's 2 sticks, 1 stone slab, and 2 wooden planks.")
         self.assertEqual(r["wiki"],"Grindstone")
         self.assertFalse(r["command"])
     def test_action(self):

@@ -1,0 +1,13 @@
+[
+  {"pattern":"(?!show players$)(?:highlight|outline|show|track) (?:me )?(?:the |all )?(?:(?:nearby|surrounding|visible|loaded) )?players(?: (?:around|near) me| in my render distance)?", "command":"highlight players"},
+  {"pattern":"(?:enable|activate|turn on) (?:the )?player (?:highlighting|highlights|tracking|outlines)", "command":"highlight players"},
+  {"pattern":"(?:hide|stop highlighting|stop tracking) (?:the |all )?(?:(?:nearby|surrounding|visible|loaded) )?players", "command":"hide players"},
+  {"pattern":"(?:disable|deactivate|turn off) (?:the )?player (?:highlighting|highlights|tracking|outlines)", "command":"hide players"},
+  {"pattern":"(?:highlight|outline|show|track) (?:me )?(?:the |all )?(?:(?:nearby|surrounding|visible|loaded) )?(?:hostile mobs|monsters)(?: (?:around|near) me| in my render distance)?", "command":"highlight hostile mobs"},
+  {"pattern":"(?:enable|activate|turn on) (?:the )?(?:hostile mob|monster) (?:highlighting|highlights|tracking|outlines)", "command":"highlight hostile mobs"},
+  {"pattern":"(?:hide|stop highlighting|stop tracking) (?:the |all )?(?:(?:nearby|surrounding|visible|loaded) )?(?:hostile mobs|monsters)", "command":"hide hostile mobs"},
+  {"pattern":"(?:disable|deactivate|turn off) (?:the )?(?:hostile mob|monster) (?:highlighting|highlights|tracking|outlines)", "command":"hide hostile mobs"},
+  {"pattern":"(?:enable|activate|turn on) (?:the )?(?:hazards|hazard detection|hazard warnings)", "command":"hazards on"},
+  {"pattern":"(?:disable|deactivate|turn off) (?:the )?(?:hazards|hazard detection|hazard warnings)", "command":"hazards off"},
+  {"pattern":"open the assistant", "command":"open assistant"}
+]

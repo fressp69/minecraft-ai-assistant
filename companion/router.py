@@ -2,7 +2,18 @@
 import json
 import re
 import urllib.request
+from pathlib import Path
 from inference import chat
+
+ALIASES=[(re.compile(a['pattern']),a['command']) for a in json.loads(Path(__file__).with_name('intent-aliases.json').read_text(encoding='utf-8'))]
+
+def clean(text):
+    q=re.sub(r"(?i)^(?:(?:hey\s+)?(?:protocol|ultron))\b[,: ]*","",text.strip()).rstrip(".!?")
+    q=re.sub(r"(?i)^(?:please\s+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?","",q)
+    return ' '.join(q.casefold().split())
+
+def alias(text):
+    return next((command for pattern,command in ALIASES if pattern.fullmatch(clean(text))),None)
 
 FIXED = {
     "open settings", "open assistant", "show my allies", "list allies", "show players",
@@ -25,8 +36,8 @@ def instant(text):
     text=re.sub(r"(?i)^(?:(?:hey\s+)?(?:protocol|ultron))\b[,: ]*","",text.strip()).rstrip(".!?")
     if valid(text) or re.fullmatch(r"[0-9]{1,3}",text):return text
     q=text.casefold()
-    aliases={"turn on hazard detection":"hazards on","turn off hazard detection":"hazards off","show hostile mobs":"highlight hostile mobs","show nearby players":"highlight players","open the assistant":"open assistant"}
-    if q in aliases:return aliases[q]
+    direct=alias(text)
+    if direct:return direct
     # Common explicit searches require no inference and never produce coordinates.
     search=re.fullmatch(r"(?:please )?(?:locate|find)(?: the)?(?: nearest| closest)? (?:an? )?(ancient city|cherry grove)",q)
     if search:return "locate "+("structure " if search[1]=="ancient city" else "biome ")+search[1]
@@ -35,7 +46,7 @@ def instant(text):
 def feature_intent(text):
     q=re.sub(r"(?i)^(?:(?:hey\s+)?(?:protocol|ultron))\b[,: ]*","",text.strip()).rstrip(".!?")
     q=re.sub(r"(?i)^(?:please\s+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?","",q)
-    return not re.search(r"(?i)\b(?:jokes?|funny|banter|story|quick drop)\b",q) and bool(re.match(r"(?i)^(?:highlight|track|locate|find|show|list|hide|mute|enable|disable|turn|stop|open|add|mark|confirm|hazards)\b",q))
+    return not re.search(r"(?i)\b(?:jokes?|funny|banter|story|quick drop)\b",q) and (bool(alias(text)) or bool(re.match(r"(?i)^(?:highlight|track|locate|find|show|list|hide|mute|enable|disable|turn|stop|open|add|mark|confirm|hazards)\b",q)))
 
 def route(text, backend="none", model=""):
     direct=instant(text)

@@ -38,6 +38,7 @@ jobs:
           unzip -l "$jar" | grep "smpassistant/companion/assistant.py"
           unzip -l "$jar" | grep "smpassistant/companion/inference.py"
           unzip -l "$jar" | grep "smpassistant/companion/recipes-1.21.11.json"
+          unzip -l "$jar" | grep "smpassistant/companion/intent-aliases.json"
           sha256sum "$jar"
       - name: Publish development build
         if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'

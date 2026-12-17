@@ -47,7 +47,7 @@ final class CompanionProcess {
                     if(!voice)command.add("--text-only");
                     Process launched=new ProcessBuilder(command).directory(CompanionExport.directory().toFile()).redirectErrorStream(true).redirectOutput(CompanionExport.directory().resolve("companion.log").toFile()).start();
                     synchronized(CompanionProcess.class){if(epoch==generation)process=launched;else launched.destroy();}
-                    message="Companion launched. Test connection; startup errors appear in config/smpassistant-companion-v7/companion.log.";
+                    message="Companion launched. Test connection; startup errors appear in config/smpassistant-companion-v8/companion.log.";
                 }
             }catch(IOException ex){message="Could not start Python. Install Python or start the exported scripts manually. See VOICE.md.";}
             String reply=message;MC.execute(()->{starting=false;VOICE.reset();say(epoch==generation?reply:"Companion startup cancelled.");});
@@ -59,7 +59,7 @@ final class CompanionProcess {
         HTTP.sendAsync(req,HttpResponse.BodyHandlers.ofString()).whenComplete((r,e)->MC.execute(()->{
             if(e!=null||r.statusCode()!=200){say("Companion unavailable. Check Python and companion.log.");return;}
             try{var o=JsonParser.parseString(r.body()).getAsJsonObject();say("Companion connected: "+o.get("backend").getAsString()+" / "+o.get("model").getAsString()+". Send a Prompt question to test inference.");}
-            catch(Exception ex){say("Unexpected health response. Export and restart the v7 companion.");}
+            catch(Exception ex){say("Unexpected health response. Export and restart the v8 companion.");}
         }));
     }
     static void refreshModels(){

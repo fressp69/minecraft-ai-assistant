@@ -49,7 +49,7 @@ Run `py -m unittest discover -s companion -v` for transport, response validation
 After installing Ollama and signing in, test:
 
 - Ultron, how does an iron farm work? Check Java villagers, sleep/panic and spawning requirements. Offline fallback covers a basic explanation.
-- How do I craft a grindstone? Check the full grid: stick/stone slab/stick; plank/empty/plank; empty/empty/empty.
+- How do I craft a grindstone? Expected reply: “It's 2 sticks, 1 stone slab, and 2 wooden planks.”
 - Do you think Z4 would quick drop? Hypothetical banter, no invented skill/live player observation or game action.
 - Locate the nearest ancient city. Deterministic `locate structure ancient city`; existing seed, permissions and locator prerequisites apply. No LLM coordinates.
 - Add Z4 to our allies list. Existing online roster matching and ambiguity confirmation handle identities.

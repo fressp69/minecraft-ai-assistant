@@ -13,13 +13,14 @@ final class TrackingRequest {
     private static final String RANGE="(?:in|within|inside)\\s+(?:(?:my|the|our)\\s+)?(?:render|view)\\s+distance(?:\\s+only)?|(?:in|within)\\s+(?:(?:my|the|our)\\s+)?loaded\\s+(?:chunks|area)|near me|around me";
     static String clean(String text){
         return text.strip().replaceFirst("(?i)^(?:(?:hey\\s+)?(?:protocol|ultron))\\b[,: ]*","").replaceFirst("[.!?]+$","")
-            .replaceFirst("(?i)^(?:please\\s+)?(?:(?:can|could|would) you\\s+)?(?:please\\s+)?","").toLowerCase(Locale.ROOT);
+            .replaceFirst("(?i)^(?:please\\s+)?(?:(?:can|could|would) you\\s+)?(?:please\\s+)?","").toLowerCase(Locale.ROOT).replaceAll("\\s+"," ");
     }
+    static String alias(String text){return IntentAliases.command(clean(text));}
     static boolean loadedOnly(String text){return clean(text).matches(".*\\b(?:render distance|view distance|loaded chunks|loaded area|loaded blocks|rendered blocks|near me|around me)\\b.*");}
     static boolean featureIntent(String text){
         String q=clean(text);
         if(casualTalk(q))return false;
-        return q.matches("^(?:highlight|track|locate|find|show|list|hide|mute|enable|disable|turn|stop|open|add|mark|confirm|hazards)\\b.*");
+        return alias(q)!=null||q.matches("^(?:highlight|track|locate|find|show|list|hide|mute|enable|disable|turn|stop|open|add|mark|confirm|hazards)\\b.*");
     }
     static boolean casualTalk(String text){return clean(text).matches(".*\\b(?:jokes?|funny|banter|story|quick drop)\\b.*");}
     static Target parse(String text,Predicate<String> entity,Predicate<String> block,Predicate<String> biome,Predicate<String> structure){
@@ -27,11 +28,11 @@ final class TrackingRequest {
         if(!action.matches())return null;
         boolean loaded=loadedOnly(q)||q.startsWith("locate loaded block ");
         String name=action.group(1).replaceAll(RANGE,"").strip();
-        name=name.replaceFirst("^(?:(?:the|a|an|nearest|closest|nearby|some|any|all)\\s+)+","");
+        name=name.replaceFirst("^(?:(?:the|a|an|nearest|closest|nearby|surrounding|some|any|all)\\s+)+","");
         String explicit="";
         var type=Pattern.compile("^(?:the )?(natural blocks?|loaded blocks?|blocks?|entities|entity|biomes?|structures?|vanilla biome|vanilla structure)\\s+(.+)$").matcher(name);
         if(type.matches()){explicit=type.group(1);name=type.group(2);loaded=loaded||explicit.startsWith("loaded");}
-        name=name.replaceFirst("^(?:(?:the|a|an|nearest|closest|nearby|some|any|all)\\s+)+","")
+        name=name.replaceFirst("^(?:(?:the|a|an|nearest|closest|nearby|surrounding|some|any|all)\\s+)+","")
             .replaceFirst("\\s+(?:please|for me|naturally|only)$","").strip().replace(' ','_');
         if(!name.matches("[a-z0-9_:.\\-]{1,80}"))return new Target(Kind.UNKNOWN,name,loaded);
         String e=resolve(name,entity),b=resolve(name,block);

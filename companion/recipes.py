@@ -15,12 +15,27 @@ for recipe in DATA["recipes"].values():
         INDEX.setdefault(result["id"].removeprefix("minecraft:"),[]).append(recipe)
 for variants in INDEX.values():variants.sort(key=lambda r:PRIORITY[r["type"]])
 
-def label(value):
-    if isinstance(value,list):return " or ".join(label(v) for v in value)
+def label(value,count=1):
+    if isinstance(value,list):return "("+" or ".join(label(v,count) for v in value)+")"
     if not isinstance(value,str):raise ValueError("Unsupported recipe ingredient")
     tag=value.startswith("#")
     name=value.removeprefix("#").removeprefix("minecraft:").replace("_"," ")
-    return ("Any "+name) if tag else name.capitalize()
+    if tag:
+        known={"planks":"wooden plank","wooden tool materials":"wooden plank",
+               "coals":["minecraft:coal","minecraft:charcoal"],
+               "smelts to glass":["minecraft:sand","minecraft:red_sand"]}
+        name=known.get(name,"material from the "+name+" tag")
+        if isinstance(name,list):return label(name,count)
+    if name=="redstone":name="redstone dust"
+    mass={"coal","charcoal","cobblestone","stone","glass","paper","string","redstone dust","gunpowder","bone meal","sand","red sand","glowstone dust","sugar","wheat","leather","clay","gravel","dirt","flint","obsidian","netherrack","soul sand","honeycomb"}
+    if count!=1 and name not in mass and not name.endswith(("s","tag")):
+        name=name[:-1]+"ies" if name.endswith("berry") else name+("es" if name.endswith(("ch","sh","x")) else "s")
+    return name
+
+def joined(parts):
+    if len(parts)<2:return "".join(parts)
+    if len(parts)==2:return " and ".join(parts)
+    return ", ".join(parts[:-1])+", and "+parts[-1]
 
 def answer(text):
     q=re.sub(r"(?i)^(?:(?:hey\s+)?(?:protocol|ultron))\b[,: ]*","",text.strip()).rstrip(".!?").lower()
@@ -44,20 +59,18 @@ def answer(text):
     title=target.replace("_"," ").capitalize()
     kind=recipe["type"]
     count=recipe["result"].get("count",1)
-    lines=[title+" — vanilla Java 1.21.11"]
     if kind=="minecraft:crafting_shaped":
-        rows=list(recipe["pattern"])
-        rows+=['']*(3-len(rows))
-        for name,row in zip(("Top","Middle","Bottom"),rows):
-            lines.append(name+": "+" | ".join(label(recipe["key"][c]) if c!=' ' else "Empty" for c in row.ljust(3)))
-        lines.append("Crafting table; this pattern may be shifted where space permits.")
+        values=[recipe["key"][c] for row in recipe["pattern"] for c in row if c!=' ']
     elif kind=="minecraft:crafting_shapeless":
-        ingredients=Counter(label(v) for v in recipe["ingredients"])
-        lines.append("Shapeless: "+", ".join(str(n)+" x "+name for name,n in ingredients.items())+". Slot order does not matter.")
+        values=recipe["ingredients"]
     elif kind=="minecraft:smithing_transform":
-        lines.append("Smithing table: "+" + ".join(label(recipe[k]) for k in ("template","base","addition"))+".")
+        values=[recipe[k] for k in ("template","base","addition")]
     else:
-        stations={"minecraft:smelting":"Furnace","minecraft:blasting":"Blast furnace","minecraft:smoking":"Smoker","minecraft:campfire_cooking":"Campfire","minecraft:stonecutting":"Stonecutter"}
-        lines.append(stations[kind]+": "+label(recipe["ingredient"])+".")
-    lines.append("Makes "+str(count)+". Server datapacks can change vanilla recipes.")
-    return {"answer":"\n".join(lines),"wiki":title}
+        values=[recipe["ingredient"]]
+    # Count occupied slots, including repeated symbols; alternatives are one slot.
+    ingredients=Counter(json.dumps(v,sort_keys=True) for v in values)
+    reply="It's "+joined([str(n)+" "+label(json.loads(v),n) for v,n in ingredients.items()])+"."
+    stations={"minecraft:smelting":"a furnace","minecraft:blasting":"a blast furnace","minecraft:smoking":"a smoker","minecraft:campfire_cooking":"a campfire","minecraft:stonecutting":"a stonecutter","minecraft:smithing_transform":"a smithing table"}
+    if kind in stations:reply+=" Use "+stations[kind]+"."
+    if count!=1:reply+=" Makes "+str(count)+" "+label(recipe["result"]["id"],count)+"."
+    return {"answer":reply,"wiki":title}
