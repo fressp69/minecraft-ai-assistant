@@ -160,8 +160,12 @@ final class AssistantScreen extends Screen {
                 button(80,124,480,"Edit HUD positions",()->{remember();MC.setScreen(new HudEditor(this));});
                 toggle(80,151,235,"Status HUD",()->CFG.hudVisible,()->{CFG.hudVisible=!CFG.hudVisible;CFG.save();});
                 button(325,151,235,"Reset HUD positions",()->{CFG.resetHud();CFG.save();});
-                line(80,186,470,"Drag status and hazard panels.",MUTED);
-                line(80,201,470,"Subtitles use the native, centered action bar.",MUTED);
+                toggle(80,181,235,"Incoming player notices",()->CFG.playerNotices,()->{CFG.playerNotices=!CFG.playerNotices;CFG.save();PlayerNotifier.reset();});
+                toggle(325,181,235,"Notice voice alerts",()->CFG.playerNoticeSpeech,()->{CFG.playerNoticeSpeech=!CFG.playerNoticeSpeech;CFG.save();});
+                toggle(80,208,235,"Notify allies",()->CFG.allyNotices,()->{CFG.allyNotices=!CFG.allyNotices;CFG.save();PlayerNotifier.reset();});
+                toggle(325,208,235,"Notify unknowns",()->CFG.unknownNotices,()->{CFG.unknownNotices=!CFG.unknownNotices;CFG.save();PlayerNotifier.reset();});
+                line(80,243,470,"Nearby players: 64 blocks / direction-based notices",MUTED);
+                line(80,258,470,"Voice needs Local companion + Microphone / speech.",MUTED);
             }
         }
         controls.add(new Control(459,282,101,19,"Done",this::close,null,false,false,-1));

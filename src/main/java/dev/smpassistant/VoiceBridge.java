@@ -67,4 +67,8 @@ final class VoiceBridge {
         if(!enabled())return;
         http.sendAsync(req("/reply").header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(gson.toJson(java.util.Map.of("text",s,"confirm",!AssistantClient.choices.isEmpty()||Conversation.hasOffer())))).build(),HttpResponse.BodyHandlers.discarding()).exceptionally(e->null);
     }
+    void alert(String text){
+        if(!enabled()||!AssistantClient.CFG.companionVoice)return;
+        http.sendAsync(req("/alert").header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(gson.toJson(java.util.Map.of("text",text)))).build(),HttpResponse.BodyHandlers.discarding()).exceptionally(e->null);
+    }
 }

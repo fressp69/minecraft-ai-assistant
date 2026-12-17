@@ -48,6 +48,7 @@ public final class AssistantClient implements ClientModInitializer {
     static final Map<String,Long> announced=new HashMap<>();
     static KeyBinding open, stop;
     @Override public void onInitializeClient(){
+        BrewingGuide.register();
         var category=KeyBinding.Category.create(Identifier.of("smpassistant","controls"));
         open=KeyBindingHelper.registerKeyBinding(new KeyBinding("key.smpassistant.open",InputUtil.Type.KEYSYM,GLFW.GLFW_KEY_J,category));
         stop=KeyBindingHelper.registerKeyBinding(new KeyBinding("key.smpassistant.stop",InputUtil.Type.KEYSYM,GLFW.GLFW_KEY_O,category));
@@ -80,6 +81,7 @@ public final class AssistantClient implements ClientModInitializer {
         while(open.wasPressed())if(connected())MC.setScreen(new AssistantScreen());
         while(stop.wasPressed()){clear();hazards=false;}
         if(world!=MC.world){
+            PlayerNotifier.reset();
             ActionBar.clear();Conversation.reset();
             world=MC.world;scope=serverScope();clear();choices=List.of();choiceNames=List.of();hazards=false;
             lastAlertKey="";lastAlert=0;announced.clear();previousSearch="";locatorResult="No search yet.";VOICE.reset();
@@ -89,6 +91,7 @@ public final class AssistantClient implements ClientModInitializer {
         if(!choices.isEmpty()&&System.currentTimeMillis()>choiceExpiry){choices=List.of();choiceNames=List.of();}
         String actualScope=serverScope();if(!actualScope.equals(scope)){scope=actualScope;Conversation.reset();clear();hazards=false;choices=List.of();previousSearch="";locatorResult="No search yet.";VOICE.reset();}
         VOICE.tick();
+        if(ticks%10==0)PlayerNotifier.tick();
         if(!allowed()){entityTargets=List.of();SCAN.clear();return;}
         ticks++;
         if(ticks%5==0){if(players||hostile||allEntities||!entityFilter.isEmpty())refreshEntities();else entityTargets=List.of();}
@@ -259,6 +262,7 @@ public final class AssistantClient implements ClientModInitializer {
             if(hazards){int count=0;for(var h:SCAN.lastHazards())for(var p:h.evidence())if(count++<128&&inRange(p))MarkerRenderer.box(c,new Box(p),CFG.hazardColor);}
         }
         int w=c.getScaledWindowWidth(),h=c.getScaledWindowHeight();
+        PlayerNotifier.render(c,w,h);
         if(CFG.hudVisible)HudLayout.status(c,w,h,false);
         if(!hazardMessage.isEmpty()&&hazards&&allowed()){
             int hx=HudLayout.hazardX(w,h),hy=HudLayout.hazardY(w,h);

@@ -38,7 +38,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         global FOLLOWUP_UNTIL
         if not self.authorized(): return self.send_json({},403)
-        if self.path not in ("/reply","/interpret","/locate","/stop","/chat","/ack"): return self.send_json({},404)
+        if self.path not in ("/reply","/alert","/interpret","/locate","/stop","/chat","/ack"): return self.send_json({},404)
         try:
             length=int(self.headers.get("Content-Length","0"))
             if not 0<length<=32768: return self.send_json({},400)
@@ -58,6 +58,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 except Exception as exc: return self.send_json({"text":"Vanilla prediction failed: "+str(exc)[:160]})
             text=body["text"]
             if not isinstance(text,str) or len(text)>1000: return self.send_json({},400)
+            if self.path=="/alert":
+                # Passive speech never releases a command or changes confirmations.
+                # Avoid building a backlog of stale directional observations.
+                if len(text)>240:return self.send_json({},400)
+                if not SPEAKING.is_set() and REPLIES.qsize()<2:REPLIES.put_nowait(text)
+                return self.send_json({"ok":True})
             if self.path=="/chat":
                 history=body.get("history",[])
                 if not isinstance(history,list):return self.send_json({},400)

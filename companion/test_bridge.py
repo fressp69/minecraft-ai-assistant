@@ -52,4 +52,14 @@ class BridgeTests(unittest.TestCase):
             self.assertEqual(obj['command'],command)
             self.assertEqual(obj['offer'],'')
 
+    def test_passive_alert_preserves_pending_command_and_confirmation(self):
+        assistant.PENDING.set()
+        with patch.object(assistant,'FOLLOWUP_UNTIL',12345):
+            request=urllib.request.Request(self.base+'/alert',data=json.dumps({'text':'Ally Test, 30 blocks ahead.'}).encode(),headers={'Authorization':'Bearer '+assistant.TOKEN,'Content-Type':'application/json'})
+            with urllib.request.urlopen(request) as response:self.assertEqual(response.status,200)
+            self.assertTrue(assistant.PENDING.is_set())
+            self.assertEqual(assistant.FOLLOWUP_UNTIL,12345)
+            self.assertEqual(assistant.REPLIES.get_nowait(),'Ally Test, 30 blocks ahead.')
+        assistant.PENDING.clear()
+
 if __name__=="__main__":unittest.main()
