@@ -5,7 +5,6 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.BrewingStandScreen;
-import net.minecraft.component.DataComponentTypes;
 import net.minecraft.item.*;
 import net.minecraft.text.*;
 import dev.smpassistant.mixin.HandledScreenAccessor;
@@ -55,8 +54,8 @@ final class BrewingGuide {
         var recipe=BrewingRecipes.recipe(entry,variant,form);
         if(!recipe.valid()){add(ItemStack.EMPTY,"Recipe unavailable in this game version.",RED);return;}
         add(recipe.result(),recipe.result().getName().getString(),GOLD);
-        var contents=recipe.result().get(DataComponentTypes.POTION_CONTENTS);
-        if(contents!=null)for(var effect:contents.getEffects()){
+        add(ItemStack.EMPTY,"Effects (maximum duration):",MUTED);
+        for(var effect:BrewingRecipes.effects(recipe.result())){
             int seconds=effect.getDuration()/20;
             String duration=effect.getEffectType().value().isInstant()?"Instant":String.format(Locale.ROOT,"%d:%02d",seconds/60,seconds%60);
             add(ItemStack.EMPTY,effect.getEffectType().value().getName().getString()+" "+(effect.getAmplifier()+1)+" / "+duration,BLUE);

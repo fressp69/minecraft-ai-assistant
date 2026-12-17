@@ -9,6 +9,7 @@ import net.minecraft.recipe.BrewingRecipeRegistry;
 import net.minecraft.registry.Registries;
 import net.minecraft.resource.featuretoggle.FeatureFlags;
 import net.minecraft.util.Identifier;
+import net.minecraft.entity.effect.StatusEffectInstance;
 
 /** Vanilla routes; every step is checked against the game's brewing registry. */
 final class BrewingRecipes {
@@ -43,6 +44,12 @@ final class BrewingRecipes {
         entry("Wind Charging","wind_charged",false,false,"nether_wart","breeze_rod")
     );
     private static BrewingRecipeRegistry registry;
+    static List<StatusEffectInstance> effects(ItemStack stack){
+        var effects=new ArrayList<StatusEffectInstance>();
+        var contents=stack.get(DataComponentTypes.POTION_CONTENTS);
+        if(contents!=null)contents.forEachEffect(effects::add,stack.getOrDefault(DataComponentTypes.POTION_DURATION_SCALE,1.0f));
+        return List.copyOf(effects);
+    }
     static Recipe recipe(Entry entry,Variant variant,Form form){
         if(!entry.supports(variant))return new Recipe(List.of(),ItemStack.EMPTY,false);
         if(registry==null)registry=BrewingRecipeRegistry.create(FeatureFlags.VANILLA_FEATURES);

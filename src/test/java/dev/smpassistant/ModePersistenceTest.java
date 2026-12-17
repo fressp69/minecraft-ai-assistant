@@ -26,4 +26,15 @@ class ModePersistenceTest {
         Files.writeString(config,"{\"interactionMode\":null}");assertEquals("aware",Settings.load(config).interactionMode);
         Files.writeString(config,"{\"interactionMode\":\"unexpected\"}");assertEquals("aware",Settings.load(config).interactionMode);
     }
+    @Test void noticeDefaultsMigrateAndPreferencesSurviveRestart()throws Exception{
+        Path config=directory.resolve("smpassistant.json");
+        Files.writeString(config,"{\"interactionMode\":\"casual\"}");
+        var settings=Settings.load(config);
+        assertTrue(settings.playerNotices);assertTrue(settings.allyNotices);
+        assertTrue(settings.unknownNotices);assertTrue(settings.playerNoticeSpeech);
+        settings.playerNotices=false;settings.allyNotices=false;settings.playerNoticeSpeech=false;settings.save(config);
+        var restarted=Settings.load(config);
+        assertFalse(restarted.playerNotices);assertFalse(restarted.allyNotices);assertFalse(restarted.playerNoticeSpeech);
+        assertTrue(restarted.unknownNotices);assertTrue(restarted.casual());
+    }
 }

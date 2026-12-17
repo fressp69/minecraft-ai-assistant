@@ -32,6 +32,8 @@ class BrewingRecipesTest {
         var extended=BrewingRecipes.recipe(entry,BrewingRecipes.Variant.LONG,BrewingRecipes.Form.DRINK).result().get(DataComponentTypes.POTION_CONTENTS).getEffects().iterator().next();
         assertEquals(1,strong.getAmplifier());assertEquals(1800,strong.getDuration());
         assertEquals(0,extended.getAmplifier());assertEquals(9600,extended.getDuration());
+        var lingering=BrewingRecipes.recipe(entry,BrewingRecipes.Variant.STRONG,BrewingRecipes.Form.LINGERING).result();
+        assertEquals(450,BrewingRecipes.effects(lingering).getFirst().getDuration());
     }
     @Test void brewingPanelNeverCoversSlotsAtSupportedGuiSizes(){
         for(int width:new int[]{320,426,640,854,1280})for(int height:new int[]{240,360,480}){

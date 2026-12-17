@@ -10,7 +10,7 @@ Click a potion, then select Base, +Power (strengthened) or +Time (lengthened). D
 
 All 19 vanilla brewable effect families are included: Invisibility, Turtle Master, Strength, Speed/Swiftness, Fire Resistance, Weaving, Instant Health, Regeneration, Slow Falling, Weakness, Instant Damage, Slowness, Poison, Leaping, Water Breathing, Night Vision, Oozing, Infestation and Wind Charging. Unsupported stronger/longer variants explicitly show Unavailable. Invisibility and Fire Resistance have no stronger variant; Instant Health has no longer variant; Weaving has neither upgrade. The guide never invents those variants.
 
-The ingredient chains are checked against Minecraft 1.21.11's built-in BrewingRecipeRegistry; effect levels and durations come from actual potion components. This is a vanilla reference: server plugins can alter brewing without exposing those custom rules to this client. The guide does not click, craft, move items or send inventory packets.
+The ingredient chains are checked against Minecraft 1.21.11's built-in BrewingRecipeRegistry; effect levels and durations come from actual potion components, including the item's duration scale for lingering potions. Splash duration is shown at its maximum. This is a vanilla reference: server plugins can alter brewing without exposing those custom rules to this client. The guide does not click, craft, move items or send inventory packets.
 
 ## Incoming allies and unknowns
 
