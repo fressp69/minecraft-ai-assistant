@@ -24,7 +24,7 @@ Targets are checked against the actual entity/block registries before any seed r
 
 Natural-block results remain predictions and retain the existing requirements: a manually supplied world seed, local companion, exact-version vanilla prediction setup and required user EULA acceptance. If the seed is absent, loaded-block tracking stays active and only the natural search is skipped. Unavailable prediction services do not disable loaded tracking. Server/world settings can make natural predictions differ from actual terrain.
 
-The updated scripts export into `config/smpassistant-companion-v8`, preserving earlier edited exports. Stop the old companion before starting the new one. Fabric 1.21.11, Java 21 and existing per-SMP opt-in permissions remain unchanged.
+The updated scripts export into `config/smpassistant-companion-v9`, preserving earlier edited exports. Stop the old companion before starting the new one. Fabric 1.21.11, Java 21 and existing per-SMP opt-in permissions remain unchanged.
 
 
 ## Short recipes and feature phrases
@@ -40,3 +40,7 @@ In aware mode, these phrases activate the same existing player toggle immediatel
 “Turn off player highlighting” or “stop highlighting surrounding players” disables it. “Show nearby monsters” enables hostile-mob highlighting. “Enable hazard warnings” and “turn off hazard detection” control hazards. Prefixes such as “could you please” are supported. “Show players” still lists online players.
 
 This is intent recognition with explicit phrase aliases, inspired by the requested Jarvis-style behavior; no Jarvis source was supplied or copied. Text and voice share `intent-aliases.json`. Full phrases must match; embedded mentions in questions or jokes are not aliases. Aware mode remains the saved default and casual mode cannot execute these phrases. All existing per-server permissions still apply.
+
+Urgency and courtesy words are accepted at the edges of feature requests: “highlight surrounding players quick!”, “quickly show nearby players please”, and “turn off player highlighting now”. They do not remove negation, additional actions, or the “quick drop” banter guard. Generic registry searches also accept trailing urgency words.
+
+“Track nearby entities and players quick” and “highlight nearby entities” activate loaded-entity highlighting, including players, within render distance. This includes non-player entities such as mobs and dropped items, subject to the existing visibility checks and nearest-256 target limit. No seed or model is needed. “Hide entities and players” or “stop entity tracking” clears all entity/player tracking; “hide players” can turn off the player part separately. Switching worlds and “stop tracking” also clear this group. Casual mode continues to reject these actions.

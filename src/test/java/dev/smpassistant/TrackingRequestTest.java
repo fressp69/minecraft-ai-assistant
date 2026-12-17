@@ -68,4 +68,24 @@ class TrackingRequestTest {
         var target=parse("highlight surrounding villagers");
         assertEquals(TrackingRequest.Kind.ENTITY,target.kind());assertTrue(target.loadedOnly());
     }
+    @Test void screenshotRequestsAndUrgencyWordsResolveWithoutInference(){
+        assertEquals("highlight players",TrackingRequest.alias("highlight surrounding players quick!"));
+        assertEquals("highlight all entities",TrackingRequest.alias("track nearby entities and players quick"));
+        assertEquals("highlight players",TrackingRequest.alias("hey ultron, quickly show nearby players please!"));
+        assertEquals("highlight all entities",TrackingRequest.alias("track players and entities right now"));
+        assertEquals("highlight all entities",TrackingRequest.alias("highlight nearby entities"));
+        assertEquals("stop entity tracking",TrackingRequest.alias("hide surrounding entities and players please"));
+        assertEquals("hide players",TrackingRequest.alias("turn off player highlighting now"));
+        assertTrue(TrackingRequest.featureIntent("quickly show nearby players please"));
+    }
+    @Test void urgencyDoesNotChangeTypesOrLoadedScope(){
+        var entity=parse("highlight surrounding villagers quick!");
+        assertEquals(TrackingRequest.Kind.ENTITY,entity.kind());assertTrue(entity.loadedOnly());
+        var block=parse("find diamond ore in my render distance quickly please");
+        assertEquals(TrackingRequest.Kind.BLOCK,block.kind());assertTrue(block.loadedOnly());
+    }
+    @Test void fillersPreserveNegationBanterAndListIntent(){
+        for(String text:new String[]{"do not highlight surrounding players quick","highlight players quick drop","highlight players quickly and delete files","quickly tell a joke about highlighting players","show players please"})assertNull(TrackingRequest.alias(text),text);
+        assertFalse(TrackingRequest.featureIntent("highlight players quick drop"));
+    }
 }

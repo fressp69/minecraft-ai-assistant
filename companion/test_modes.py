@@ -32,4 +32,11 @@ class ModeTests(unittest.TestCase):
         result=respond('How do I craft a grindstone?',[],mode='casual')
         self.assertIn('stone slab',result['answer']);self.assertFalse(result['command'])
 
+    @patch('conversation.chat',side_effect=AssertionError('Feature aliases must bypass conversation'))
+    def test_screenshot_requests_respect_modes(self,chat):
+        for text,command in [('highlight surrounding players quick!','highlight players'),('track nearby entities and players quick','highlight all entities')]:
+            self.assertEqual(respond(text,[],'ollama','test','aware')['command'],command)
+            casual=respond(text,[],'ollama','test','casual')
+            self.assertFalse(casual['command']);self.assertFalse(casual['offer'])
+
 if __name__=='__main__':unittest.main()

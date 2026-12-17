@@ -5,7 +5,10 @@ import urllib.request
 from pathlib import Path
 from inference import chat
 
-ALIASES=[(re.compile(a['pattern']),a['command']) for a in json.loads(Path(__file__).with_name('intent-aliases.json').read_text(encoding='utf-8'))]
+PHRASES=json.loads(Path(__file__).with_name('intent-aliases.json').read_text(encoding='utf-8'))
+ALIASES=[(re.compile(a['pattern']),a['command']) for a in PHRASES['aliases']]
+FILLER_PREFIX=re.compile(PHRASES['fillerPrefix'])
+FILLER_SUFFIX=re.compile(PHRASES['fillerSuffix'])
 
 def clean(text):
     q=re.sub(r"(?i)^(?:(?:hey\s+)?(?:protocol|ultron))\b[,: ]*","",text.strip()).rstrip(".!?")
@@ -13,11 +16,12 @@ def clean(text):
     return ' '.join(q.casefold().split())
 
 def alias(text):
-    return next((command for pattern,command in ALIASES if pattern.fullmatch(clean(text))),None)
+    q=FILLER_SUFFIX.sub('',FILLER_PREFIX.sub('',clean(text))).strip()
+    return next((command for pattern,command in ALIASES if pattern.fullmatch(q)),None)
 
 FIXED = {
     "open settings", "open assistant", "show my allies", "list allies", "show players",
-    "highlight players", "highlight hostile mobs", "hide players", "hide hostile mobs",
+    "highlight players", "highlight hostile mobs", "highlight all entities", "hide players", "hide hostile mobs",
     "stop speaking", "mute response", "stop tracking", "disable highlighting", "stop block tracking", "stop entity tracking",
     "hazards on", "hazards off", "cancel", "neither", "first", "second", "third",
     "the first one", "the second one", "the third one",
@@ -71,7 +75,7 @@ def route(text, backend="none", model=""):
         if target:
             name=target[1].casefold().replace("minecraft:","").replace("_"," ")
             if not re.search(r"(?<![a-z0-9_])"+re.escape(name)+r"(?:s|es)?(?![a-z0-9_])",source):return text
-        subjects={"highlight players":"player","highlight hostile mobs":"hostile","hazards on":"hazard","hazards off":"hazard","open settings":"settings","open assistant":"assistant","hide players":"player","hide hostile mobs":"hostile"}
+        subjects={"highlight all entities":"entit","highlight players":"player","highlight hostile mobs":"hostile","hazards on":"hazard","hazards off":"hazard","open settings":"settings","open assistant":"assistant","hide players":"player","hide hostile mobs":"hostile"}
         if candidate.casefold() in subjects and subjects[candidate.casefold()] not in source:return text
         # Never let a model invent the identity being classified or confirmed.
         m=re.fullmatch(r"(?:add|mark|track|confirm)\s+(\S+)(?:\s+.*)?",candidate,re.I)

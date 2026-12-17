@@ -45,4 +45,11 @@ class BridgeTests(unittest.TestCase):
         with urllib.request.urlopen(request) as response:self.assertEqual(response.status,200)
         self.assertFalse(assistant.PENDING.is_set())
 
+    def test_screenshot_group_phrase_over_http(self):
+        for mode,command in [('aware','highlight all entities'),('casual','')]:
+            request=urllib.request.Request(self.base+'/chat',data=json.dumps({'text':'track nearby entities and players quick','history':[],'mode':mode}).encode(),headers={'Authorization':'Bearer '+assistant.TOKEN,'Content-Type':'application/json'})
+            with urllib.request.urlopen(request) as response:obj=json.load(response)
+            self.assertEqual(obj['command'],command)
+            self.assertEqual(obj['offer'],'')
+
 if __name__=="__main__":unittest.main()

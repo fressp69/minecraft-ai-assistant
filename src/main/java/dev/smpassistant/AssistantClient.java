@@ -27,7 +27,7 @@ public final class AssistantClient implements ClientModInitializer {
     static final Settings CFG = Settings.load();
     static final ScanEngine SCAN = new ScanEngine();
     static final VoiceBridge VOICE = new VoiceBridge();
-    static boolean players, hostile, hazards;
+    static boolean players, hostile, hazards, allEntities;
     static String entityFilter="", blockFilter="";
     static String previousSearch="";
     static String locatorResult="No search yet.";
@@ -91,11 +91,11 @@ public final class AssistantClient implements ClientModInitializer {
         VOICE.tick();
         if(!allowed()){entityTargets=List.of();SCAN.clear();return;}
         ticks++;
-        if(ticks%5==0){if(players||hostile||!entityFilter.isEmpty())refreshEntities();else entityTargets=List.of();}
+        if(ticks%5==0){if(players||hostile||allEntities||!entityFilter.isEmpty())refreshEntities();else entityTargets=List.of();}
         SCAN.tick(MC,blockFilter,hazards);
         if(hazards&&ticks%10==0)checkHazards();
     }
-    static void clear(){previousSearch="";players=false;hostile=false;entityFilter="";blockFilter="";entityTargets=List.of();SCAN.clear();hazardMessage="";}
+    static void clear(){previousSearch="";players=false;hostile=false;allEntities=false;entityFilter="";blockFilter="";entityTargets=List.of();SCAN.clear();hazardMessage="";}
     static void say(String text){message=text;Conversation.confirmation(text);ActionBar.show(text);VOICE.reply(text);}
     static boolean requireAllowed(){if(allowed())return true;say("Enable assistance for this permitted SMP in settings first.");return false;}
     static void refreshEntities(){
@@ -103,7 +103,7 @@ public final class AssistantClient implements ClientModInitializer {
         for(Entity e:MC.world.getEntities()){
             if(e==MC.player||!e.isAlive()||e.isInvisibleTo(MC.player)||!inRange(e.getBlockPos()))continue;
             String type=Registries.ENTITY_TYPE.getId(e.getType()).toString();
-            if((players&&e instanceof PlayerEntity)||(hostile&&e instanceof HostileEntity)||(!entityFilter.isEmpty()&&(type.equals(entityFilter)||e.getName().getString().equalsIgnoreCase(entityFilter.replaceFirst("^minecraft:","")))))found.add(e);
+            if((allEntities&&!(e instanceof PlayerEntity))||(players&&e instanceof PlayerEntity)||(hostile&&e instanceof HostileEntity)||(!entityFilter.isEmpty()&&(type.equals(entityFilter)||e.getName().getString().equalsIgnoreCase(entityFilter.replaceFirst("^minecraft:","")))))found.add(e);
         }
         found.sort(Comparator.comparingDouble(e->e.squaredDistanceTo(MC.player)));
         entityTargets=List.copyOf(found.subList(0,Math.min(256,found.size())));
@@ -186,6 +186,7 @@ public final class AssistantClient implements ClientModInitializer {
         boolean gameAction=q.equals("hazards on")||q.startsWith("highlight ")||q.startsWith("locate ")||q.startsWith("hide ");
         if(gameAction&&!requireAllowed())return;
         if(q.equals("hazards on")){hazards=true;say("Hazard detection enabled.");return;}
+        if(q.equals("highlight all entities")){allEntities=true;players=true;refreshEntities();say("Tracking loaded entities and players within render distance. No seed required.");return;}
         if(q.equals("highlight players")){players=true;say("Tracking players.");return;}
         if(q.equals("highlight hostile mobs")){hostile=true;say("Tracking hostile mobs.");return;}
         if(trackRequest(s))return;
@@ -201,7 +202,7 @@ public final class AssistantClient implements ClientModInitializer {
         if(q.equals("hide players")){players=false;refreshEntities();say("Player tracking off.");return;}
         if(q.equals("hide hostile mobs")){hostile=false;refreshEntities();say("Hostile tracking off.");return;}
         if(q.equals("stop block tracking")){blockFilter="";SCAN.clear();say("Block tracking stopped.");return;}
-        if(q.equals("stop entity tracking")){players=false;hostile=false;entityFilter="";entityTargets=List.of();say("Entity tracking stopped.");return;}
+        if(q.equals("stop entity tracking")){players=false;hostile=false;allEntities=false;entityFilter="";entityTargets=List.of();say("Entity tracking stopped.");return;}
         if(!TrackingRequest.featureIntent(s)){VOICE.acknowledge();return;}
         if(allowInterpret&&VOICE.interpret(s,speak))return;
         Conversation.confirmation("Unrecognized feature command. Use /ultron casual for conversation.");

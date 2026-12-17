@@ -34,4 +34,23 @@ class RouterTests(unittest.TestCase):
         for text in ('tell a joke about highlighting players','highlight players and delete files','could you explain player highlighting','do not highlight surrounding players'):
             self.assertIsNone(instant(text),text)
         self.assertEqual(instant('show players'),'show players')
+
+    @patch('router.chat',side_effect=AssertionError('Screenshot requests must not invoke inference'))
+    def test_urgency_and_entity_groups(self,chat):
+        examples={
+            'highlight surrounding players quick!':'highlight players',
+            'track nearby entities and players quick':'highlight all entities',
+            'hey ultron, quickly show nearby players please!':'highlight players',
+            'track players and entities right now':'highlight all entities',
+            'highlight nearby entities':'highlight all entities',
+            'hide surrounding entities and players please':'stop entity tracking',
+            'turn off player highlighting now':'hide players',
+        }
+        for text,command in examples.items():
+            with self.subTest(text=text):self.assertEqual(route(text,'ollama','test'),command)
+
+    def test_fillers_do_not_drop_negation_or_extra_actions(self):
+        for text in ('do not highlight surrounding players quick','highlight players quick drop','highlight players quickly and delete files','quickly tell a joke about highlighting players'):
+            self.assertIsNone(instant(text),text)
+        self.assertIsNone(instant('show players please'))
 if __name__=="__main__":unittest.main()

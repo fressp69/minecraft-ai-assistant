@@ -24,7 +24,7 @@ final class TrackingRequest {
     }
     static boolean casualTalk(String text){return clean(text).matches(".*\\b(?:jokes?|funny|banter|story|quick drop)\\b.*");}
     static Target parse(String text,Predicate<String> entity,Predicate<String> block,Predicate<String> biome,Predicate<String> structure){
-        String q=clean(text);var action=ACTION.matcher(q);
+        String q=IntentAliases.withoutFillers(clean(text));var action=ACTION.matcher(q);
         if(!action.matches())return null;
         boolean loaded=loadedOnly(q)||q.startsWith("locate loaded block ");
         String name=action.group(1).replaceAll(RANGE,"").strip();
