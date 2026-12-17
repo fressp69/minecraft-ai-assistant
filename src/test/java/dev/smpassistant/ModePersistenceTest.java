@@ -37,4 +37,13 @@ class ModePersistenceTest {
         assertFalse(restarted.playerNotices);assertFalse(restarted.allyNotices);assertFalse(restarted.playerNoticeSpeech);
         assertTrue(restarted.unknownNotices);assertTrue(restarted.casual());
     }
+    @Test void brewingPanelPlacementPersistsWithoutChangingNoticePreferences(){
+        Path config=directory.resolve("smpassistant.json");var settings=Settings.load(config);
+        assertEquals(-1,settings.brewingGuideX);assertEquals(-1,settings.brewingGuideY);
+        settings.brewingGuideX=.25;settings.brewingGuideY=.75;settings.allyNotices=false;settings.save(config);
+        var restarted=Settings.load(config);
+        assertEquals(.25,restarted.brewingGuideX);assertEquals(.75,restarted.brewingGuideY);assertFalse(restarted.allyNotices);
+        restarted.brewingGuideX=-1;restarted.brewingGuideY=-1;restarted.save(config);
+        assertEquals(-1,Settings.load(config).brewingGuideX);
+    }
 }

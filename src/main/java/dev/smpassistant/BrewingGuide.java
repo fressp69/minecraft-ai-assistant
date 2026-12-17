@@ -15,6 +15,9 @@ import static dev.smpassistant.GuiFx.*;
 final class BrewingGuide {
     private BrewingLayout layout;
     private boolean listing=true;
+    private boolean dragging,moved;
+    private double grabX,grabY;
+    private int screenWidth,screenHeight;
     private int selected,scroll;
     private BrewingRecipes.Variant variant=BrewingRecipes.Variant.BASE;
     private BrewingRecipes.Form form=BrewingRecipes.Form.DRINK;
@@ -24,20 +27,44 @@ final class BrewingGuide {
     static void register(){
         ScreenEvents.AFTER_INIT.register((client,screen,width,height)->{
             if(!(screen instanceof BrewingStandScreen))return;
-            var guide=new BrewingGuide();guide.layout=BrewingLayout.fit(width,height);
+            var guide=new BrewingGuide();guide.screenWidth=width;guide.screenHeight=height;
+            guide.layout=BrewingLayout.fit(width,height).restore(CFG.brewingGuideX,CFG.brewingGuideY,width,height);
             ((HandledScreenAccessor)screen).assistant$setX(guide.layout.standX());
             ScreenEvents.afterRender(screen).register((s,c,mx,my,delta)->guide.render(c,mx,my));
             ScreenMouseEvents.allowMouseClick(screen).register((s,click)->{
                 if(!guide.layout.contains(click.x(),click.y()))return true;
-                if(click.button()==0)guide.click(click.x()-guide.layout.x(),click.y()-guide.layout.y());
+                if(click.button()==0){
+                    double x=click.x()-guide.layout.x(),y=click.y()-guide.layout.y();
+                    if(y<28&&x>=guide.layout.width()-38){
+                        guide.layout=BrewingLayout.fit(width,height);CFG.brewingGuideX=-1;CFG.brewingGuideY=-1;CFG.save();GuiFx.click();
+                    }else if(y<28&&(guide.listing||x>=50)){
+                        guide.dragging=true;guide.moved=false;guide.grabX=x;guide.grabY=y;GuiFx.click();
+                    }else guide.click(x,y);
+                }
                 return false;
             });
-            ScreenMouseEvents.allowMouseRelease(screen).register((s,click)->!guide.layout.contains(click.x(),click.y()));
+            ScreenMouseEvents.allowMouseDrag(screen).register((s,click,dx,dy)->{
+                if(guide.dragging){
+                    var previous=guide.layout;
+                    guide.layout=guide.layout.moveTo(click.x()-guide.grabX,click.y()-guide.grabY,width,height);
+                    guide.moved|=!previous.equals(guide.layout);return false;
+                }
+                return !guide.layout.contains(click.x(),click.y());
+            });
+            ScreenMouseEvents.allowMouseRelease(screen).register((s,click)->{
+                if(guide.dragging&&click.button()==0){guide.savePosition();guide.dragging=false;return false;}
+                return !guide.layout.contains(click.x(),click.y());
+            });
+            ScreenEvents.remove(screen).register(s->guide.savePosition());
             ScreenMouseEvents.allowMouseScroll(screen).register((s,mx,my,horizontal,vertical)->{
                 if(!guide.layout.contains(mx,my))return true;
                 guide.scroll=Math.max(0,Math.min(guide.maxScroll(),guide.scroll+(vertical>0?-2:2)));return false;
             });
         });
+    }
+    private void savePosition(){
+        if(!moved)return;
+        CFG.brewingGuideX=layout.relativeX(screenWidth);CFG.brewingGuideY=layout.relativeY(screenHeight);CFG.save();moved=false;
     }
     private int visible(){return Math.max(1,(layout.height()-(listing?52:111))/18);}
     private int maxScroll(){return Math.max(0,(listing?BrewingRecipes.ENTRIES.size():rows.size())-visible());}
@@ -89,7 +116,9 @@ final class BrewingGuide {
         float a=clamp((System.nanoTime()-opened)/300_000_000f);
         int x=layout.x(),y=layout.y(),w=layout.width(),h=layout.height();
         gradient(c,x,y,w,h,0xf5141019,0xf50a0810,a);border(c,x,y,w,h,EDGE,a);rect(c,x,y,w,2,GOLD,a);
-        text(c,listing?"PVP BREWING":"< LIST / BREWING",x+7,y+10,w-14,GOLD,a,false);
+        text(c,listing?"PVP BREWING":"< LIST / DRAG",x+7,y+10,w-51,GOLD,a,false);
+        boolean overDock=mx>=x+w-38&&mx<x+w&&my>=y&&my<y+28;
+        text(c,"DOCK",x+w-34,y+10,29,overDock?INK:MUTED,a,false);
         if(listing){
             for(int row=0;row<visible()&&scroll+row<BrewingRecipes.ENTRIES.size();row++){
                 int yy=y+32+row*18;var entry=BrewingRecipes.ENTRIES.get(scroll+row);
@@ -114,6 +143,6 @@ final class BrewingGuide {
             }
             c.disableScissor();
         }
-        text(c,"Scroll "+(scroll+1)+" / "+(maxScroll()+1),x+7,y+h-13,w-14,MUTED,a,false);
+        text(c,"Drag title / Scroll "+(scroll+1)+" / "+(maxScroll()+1),x+7,y+h-13,w-14,MUTED,a,false);
     }
 }

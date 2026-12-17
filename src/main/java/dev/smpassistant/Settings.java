@@ -12,6 +12,7 @@ final class Settings {
     Map<String,String> seeds=new HashMap<>();
     boolean hudVisible=true;
     boolean playerNotices=true,allyNotices=true,unknownNotices=true,playerNoticeSpeech=true;
+    double brewingGuideX=-1,brewingGuideY=-1;
     boolean guiSound=true,hoverSound=true,typeSound=true;
     int hudLayoutVersion=2;
     boolean hazardExplosives=true,hazardArrows=true,hazardSurface=true,hazardLowConfidence=false,hazardSpeech=true;

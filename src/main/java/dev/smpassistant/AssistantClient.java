@@ -104,7 +104,7 @@ public final class AssistantClient implements ClientModInitializer {
     static void refreshEntities(){
         ArrayList<Entity> found=new ArrayList<>();
         for(Entity e:MC.world.getEntities()){
-            if(e==MC.player||!e.isAlive()||e.isInvisibleTo(MC.player)||!inRange(e.getBlockPos()))continue;
+            if(e==MC.player||!e.isAlive()||!EntityVisibility.allows(EntityVisibility.Use.HIGHLIGHT,e instanceof PlayerEntity,e.isInvisible(),e.isInvisibleTo(MC.player))||!inRange(e.getBlockPos()))continue;
             String type=Registries.ENTITY_TYPE.getId(e.getType()).toString();
             if((allEntities&&!(e instanceof PlayerEntity))||(players&&e instanceof PlayerEntity)||(hostile&&e instanceof HostileEntity)||(!entityFilter.isEmpty()&&(type.equals(entityFilter)||e.getName().getString().equalsIgnoreCase(entityFilter.replaceFirst("^minecraft:","")))))found.add(e);
         }
@@ -254,7 +254,7 @@ public final class AssistantClient implements ClientModInitializer {
     static void render(DrawContext c){
         if(!connected())return;
         if(allowed()){
-            for(Entity e:entityTargets)if(e.isAlive()&&!e.isInvisibleTo(MC.player)&&inRange(e.getBlockPos())){
+            for(Entity e:entityTargets)if(e.isAlive()&&EntityVisibility.allows(EntityVisibility.Use.HIGHLIGHT,e instanceof PlayerEntity,e.isInvisible(),e.isInvisibleTo(MC.player))&&inRange(e.getBlockPos())){
                 int col=e instanceof PlayerEntity?(ally(e)?CFG.allyColor:CFG.unknownColor):e instanceof HostileEntity?CFG.hostileColor:CFG.entityColor;
                 MarkerRenderer.box(c,e.getBoundingBox(),col);
             }

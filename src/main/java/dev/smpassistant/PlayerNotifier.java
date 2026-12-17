@@ -16,7 +16,8 @@ final class PlayerNotifier {
         long now=System.nanoTime()/1_000_000;
         var samples=new ArrayList<ApproachAlerts.Sample>();
         for(var player:MC.world.getPlayers()){
-            if(player==MC.player||!player.isAlive()||player.isSpectator()||player.isInvisibleTo(MC.player)||!inRange(player.getBlockPos()))continue;
+            if(player==MC.player||!player.isAlive()||player.isSpectator()||!inRange(player.getBlockPos()))continue;
+            if(!EntityVisibility.allows(EntityVisibility.Use.ALERT,true,player.isInvisible(),player.isInvisibleTo(MC.player)))continue;
             double distance=player.distanceTo(MC.player);
             if(ally(player)?!CFG.allyNotices:!CFG.unknownNotices)continue;
             samples.add(new ApproachAlerts.Sample(player.getUuid(),player.getName().getString(),ally(player),distance,
