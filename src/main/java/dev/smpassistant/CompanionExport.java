@@ -5,7 +5,7 @@ import java.io.*;
 import java.util.List;
 
 final class CompanionExport {
-    private static final List<String> FILES=List.of("assistant.py","router.py","conversation.py","recipes.py","recipes-1.21.11.json","intent-aliases.json","inference.py","vanilla_locator.py","speaker.py","requirements.txt","VOICE.md","OLLAMA.md","NEMOTRON.md","LOCAL_OLLAMA.md","MODES_AND_TRACKING.md");
+    private static final List<String> FILES=List.of("assistant.py","router.py","conversation.py","recipes.py","recipes-1.21.11.json","intent-aliases.json","inference.py","vanilla_locator.py","speaker.py","requirements.txt","VOICE.md","OLLAMA.md","NEMOTRON.md","LOCAL_OLLAMA.md","MODES_AND_TRACKING.md","BREWING_AND_NOTICES.md");
     static Path directory(){return FabricLoader.getInstance().getConfigDir().resolve("smpassistant-companion-v10");}
     static void export(){
         Path dir=directory();

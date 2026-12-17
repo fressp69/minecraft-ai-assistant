@@ -92,7 +92,7 @@ public final class AssistantClient implements ClientModInitializer {
         String actualScope=serverScope();if(!actualScope.equals(scope)){scope=actualScope;Conversation.reset();clear();hazards=false;choices=List.of();previousSearch="";locatorResult="No search yet.";VOICE.reset();}
         VOICE.tick();
         if(ticks%10==0)PlayerNotifier.tick();
-        if(!allowed()){entityTargets=List.of();SCAN.clear();return;}
+        if(!allowed()){PlayerNotifier.reset();entityTargets=List.of();SCAN.clear();return;}
         ticks++;
         if(ticks%5==0){if(players||hostile||allEntities||!entityFilter.isEmpty())refreshEntities();else entityTargets=List.of();}
         SCAN.tick(MC,blockFilter,hazards);

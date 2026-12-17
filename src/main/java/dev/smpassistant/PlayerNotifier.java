@@ -18,7 +18,6 @@ final class PlayerNotifier {
         for(var player:MC.world.getPlayers()){
             if(player==MC.player||!player.isAlive()||player.isSpectator()||player.isInvisibleTo(MC.player)||!inRange(player.getBlockPos()))continue;
             double distance=player.distanceTo(MC.player);
-            if(distance>ApproachAlerts.EXIT_RADIUS)continue;
             if(ally(player)?!CFG.allyNotices:!CFG.unknownNotices)continue;
             samples.add(new ApproachAlerts.Sample(player.getUuid(),player.getName().getString(),ally(player),distance,
                 Logic.direction(player.getX()-MC.player.getX(),player.getZ()-MC.player.getZ(),MC.player.getYaw())));

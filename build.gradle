@@ -12,7 +12,7 @@ dependencies {
 }
 java { toolchain.languageVersion = JavaLanguageVersion.of(21) }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = 21 }
-test { useJUnitPlatform() }
+test { useJUnitPlatform(); testLogging { exceptionFormat = 'full' } }
 processResources { inputs.property 'version', project.version; filesMatching('fabric.mod.json') { expand(version: project.version) } }
 
 // Include the optional companion's source, not Python runtimes/native binaries.
@@ -25,3 +25,4 @@ processResources {
 processResources { from('docs/NEMOTRON.md') { into 'smpassistant/companion' } }
 processResources { from('docs/LOCAL_OLLAMA.md') { into 'smpassistant/companion' } }
 processResources { from('docs/MODES_AND_TRACKING.md') { into 'smpassistant/companion' } }
+processResources { from('docs/BREWING_AND_NOTICES.md') { into 'smpassistant/companion' } }
