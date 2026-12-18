@@ -2,6 +2,25 @@ package dev.smpassistant;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 class BrewingLayoutTest {
+    @Test void defaultDockPreservesTheVanillaCenteredOrigin(){
+        for(int width:new int[]{320,426,640,960,1280}){
+            var dock=BrewingLayout.fit(width,540);
+            assertEquals((width-176)/2,dock.standX());
+            assertEquals(dock.standX()+184,dock.x());
+            assertTrue(dock.x()+dock.width()<=width);
+        }
+        assertEquals(392,BrewingLayout.fit(960,540).standX());
+    }
+    @Test void narrowDockTabExpandsWithoutMovingTheStand(){
+        var dock=BrewingLayout.fit(320,240);
+        assertTrue(dock.narrowDock());assertEquals(28,dock.height());
+        assertFalse(dock.contains(dock.standX()+175,dock.y()+10));
+        var expanded=dock.expanded(320,240);
+        assertFalse(expanded.narrowDock());assertEquals(dock.standX(),expanded.standX());
+        assertTrue(expanded.x()>=0);assertTrue(expanded.x()+expanded.width()<=320);
+        var restored=dock.restore(.5,.5,320,240);
+        assertFalse(restored.narrowDock());assertEquals(dock.standX(),restored.standX());
+    }
     @Test void dragClampsAllEdgesAndLeavesStandInPlace(){
         var dock=BrewingLayout.fit(640,360);
         var topLeft=dock.moveTo(-400,-200,640,360);

@@ -35,4 +35,10 @@ final class GuiFx {
     static void toggle(boolean on){sound(SoundEvents.BLOCK_NOTE_BLOCK_BIT.value(),on?1.45f:.75f,.34f);}
     static void type(int i){if(CFG.typeSound)sound(SoundEvents.BLOCK_NOTE_BLOCK_HAT.value(),1.5f+(i%3)*.12f,.10f);}
     static void fade(){if(CFG.typeSound)sound(SoundEvents.BLOCK_NOTE_BLOCK_CHIME.value(),.68f,.18f);}
+    static void playerNotice(boolean ally){
+        if(!CFG.playerNoticeSound)return;
+        // Notification audio is independent of menu sounds and companion speech.
+        var event=ally?SoundEvents.BLOCK_NOTE_BLOCK_CHIME.value():SoundEvents.BLOCK_NOTE_BLOCK_BELL.value();
+        MC.getSoundManager().play(PositionedSoundInstance.ui(event,ally?1.25f:.72f,ally?.28f:.40f));
+    }
 }

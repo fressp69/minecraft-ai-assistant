@@ -31,10 +31,10 @@ class ModePersistenceTest {
         Files.writeString(config,"{\"interactionMode\":\"casual\"}");
         var settings=Settings.load(config);
         assertTrue(settings.playerNotices);assertTrue(settings.allyNotices);
-        assertTrue(settings.unknownNotices);assertTrue(settings.playerNoticeSpeech);
-        settings.playerNotices=false;settings.allyNotices=false;settings.playerNoticeSpeech=false;settings.save(config);
+        assertTrue(settings.unknownNotices);assertTrue(settings.playerNoticeSpeech);assertTrue(settings.playerNoticeSound);
+        settings.playerNotices=false;settings.allyNotices=false;settings.playerNoticeSpeech=false;settings.playerNoticeSound=false;settings.save(config);
         var restarted=Settings.load(config);
-        assertFalse(restarted.playerNotices);assertFalse(restarted.allyNotices);assertFalse(restarted.playerNoticeSpeech);
+        assertFalse(restarted.playerNotices);assertFalse(restarted.allyNotices);assertFalse(restarted.playerNoticeSpeech);assertFalse(restarted.playerNoticeSound);
         assertTrue(restarted.unknownNotices);assertTrue(restarted.casual());
     }
     @Test void brewingPanelPlacementPersistsWithoutChangingNoticePreferences(){

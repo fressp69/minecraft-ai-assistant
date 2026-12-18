@@ -11,7 +11,7 @@ final class Settings {
     Map<String,Set<String>> allies=new HashMap<>();
     Map<String,String> seeds=new HashMap<>();
     boolean hudVisible=true;
-    boolean playerNotices=true,allyNotices=true,unknownNotices=true,playerNoticeSpeech=true;
+    boolean playerNotices=true,allyNotices=true,unknownNotices=true,playerNoticeSpeech=true,playerNoticeSound=true;
     double brewingGuideX=-1,brewingGuideY=-1;
     boolean guiSound=true,hoverSound=true,typeSound=true;
     int hudLayoutVersion=2;

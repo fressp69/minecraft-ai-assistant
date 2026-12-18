@@ -31,6 +31,7 @@ final class PlayerNotifier {
         while(notices.size()>3)notices.removeFirst();
         notices.removeIf(n->now-n.shown()>6500);
         var audible=alerts.stream().filter(s->s.ally()?CFG.allyNotices:CFG.unknownNotices).toList();
+        if(!audible.isEmpty())GuiFx.playerNotice(audible.stream().allMatch(ApproachAlerts.Sample::ally));
         if(CFG.playerNoticeSpeech&&!audible.isEmpty()){
             var nearest=audible.getFirst();
             VOICE.alert(description(nearest)+(audible.size()>1?" And "+(audible.size()-1)+" more players nearby.":""));

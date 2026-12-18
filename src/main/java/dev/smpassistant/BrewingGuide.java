@@ -7,7 +7,6 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.BrewingStandScreen;
 import net.minecraft.item.*;
 import net.minecraft.text.*;
-import dev.smpassistant.mixin.HandledScreenAccessor;
 import static dev.smpassistant.AssistantClient.*;
 import static dev.smpassistant.GuiFx.*;
 
@@ -29,11 +28,11 @@ final class BrewingGuide {
             if(!(screen instanceof BrewingStandScreen))return;
             var guide=new BrewingGuide();guide.screenWidth=width;guide.screenHeight=height;
             guide.layout=BrewingLayout.fit(width,height).restore(CFG.brewingGuideX,CFG.brewingGuideY,width,height);
-            ((HandledScreenAccessor)screen).assistant$setX(guide.layout.standX());
             ScreenEvents.afterRender(screen).register((s,c,mx,my,delta)->guide.render(c,mx,my));
             ScreenMouseEvents.allowMouseClick(screen).register((s,click)->{
                 if(!guide.layout.contains(click.x(),click.y()))return true;
                 if(click.button()==0){
+                    if(guide.layout.narrowDock()){guide.layout=guide.layout.expanded(width,height);GuiFx.tab();return false;}
                     double x=click.x()-guide.layout.x(),y=click.y()-guide.layout.y();
                     if(y<28&&x>=guide.layout.width()-38){
                         guide.layout=BrewingLayout.fit(width,height);CFG.brewingGuideX=-1;CFG.brewingGuideY=-1;CFG.save();GuiFx.click();
@@ -58,6 +57,7 @@ final class BrewingGuide {
             ScreenEvents.remove(screen).register(s->guide.savePosition());
             ScreenMouseEvents.allowMouseScroll(screen).register((s,mx,my,horizontal,vertical)->{
                 if(!guide.layout.contains(mx,my))return true;
+                if(guide.layout.narrowDock())return false;
                 guide.scroll=Math.max(0,Math.min(guide.maxScroll(),guide.scroll+(vertical>0?-2:2)));return false;
             });
         });
@@ -116,6 +116,7 @@ final class BrewingGuide {
         float a=clamp((System.nanoTime()-opened)/300_000_000f);
         int x=layout.x(),y=layout.y(),w=layout.width(),h=layout.height();
         gradient(c,x,y,w,h,0xf5141019,0xf50a0810,a);border(c,x,y,w,h,EDGE,a);rect(c,x,y,w,2,GOLD,a);
+        if(layout.narrowDock()){text(c,"BREW >",x+4,y+10,w-8,GOLD,a,true);return;}
         text(c,listing?"PVP BREWING":"< LIST / DRAG",x+7,y+10,w-51,GOLD,a,false);
         boolean overDock=mx>=x+w-38&&mx<x+w&&my>=y&&my<y+28;
         text(c,"DOCK",x+w-34,y+10,29,overDock?INK:MUTED,a,false);

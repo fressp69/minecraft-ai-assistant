@@ -164,7 +164,8 @@ final class AssistantScreen extends Screen {
                 toggle(325,181,235,"Notice voice alerts",()->CFG.playerNoticeSpeech,()->{CFG.playerNoticeSpeech=!CFG.playerNoticeSpeech;CFG.save();});
                 toggle(80,208,235,"Notify allies",()->CFG.allyNotices,()->{CFG.allyNotices=!CFG.allyNotices;CFG.save();PlayerNotifier.reset();});
                 toggle(325,208,235,"Notify unknowns",()->CFG.unknownNotices,()->{CFG.unknownNotices=!CFG.unknownNotices;CFG.save();PlayerNotifier.reset();});
-                line(80,243,470,"Nearby players: 64 blocks / direction-based notices",MUTED);
+                toggle(80,235,235,"Notice sound effects",()->CFG.playerNoticeSound,()->{CFG.playerNoticeSound=!CFG.playerNoticeSound;CFG.save();});
+                line(325,241,235,"64 blocks / 30s cooldown",MUTED);
                 line(80,258,470,"Voice needs Local companion + Microphone / speech.",MUTED);
             }
         }

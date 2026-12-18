@@ -4,8 +4,7 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "WorldChunkMixin",
-    "ActionBarAccessor",
-    "HandledScreenAccessor"
+    "ActionBarAccessor"
   ],
   "injectors": {
     "defaultRequire": 1
