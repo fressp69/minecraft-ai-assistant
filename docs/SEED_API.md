@@ -1,0 +1,11 @@
+# Structure and biome API
+
+Structure and biome searches use the keyless [MineSeedFinder API](https://www.mineseedfinder.com/documentation). Its documented `1.21.9` generation profile covers Java 1.21.11. Queries send the world seed, requested target and search coordinates over HTTPS to `api.mineseedfinder.com`; chat history, companion tokens and Minecraft account data are not sent. Ollama conversation remains local.
+
+The updated companion starts a small compatibility bridge on loopback port 7890. Existing Java structure requests receive JSON; biome requests receive an indexed PNG whose pixel indexes are the actual biome IDs. The bridge converts the API's documented biome character grids rather than guessing IDs from colors. Results are cached for ten minutes (up to 32 requests), and upstream requests are spaced to respect the documented 10-per-10-second limit. No Minecraft server is started for structures or biomes, including explicit legacy vanilla requests.
+
+Supported structures include villages, desert/jungle temples, witch huts, igloos, ocean ruins, shipwrecks, monuments, mansions, outposts, ruined portals (including Nether portals), ancient cities, buried treasure, mineshafts, trail ruins and trial chambers. Singular `trial chamber`, plural `trial chambers` and `minecraft:trial_chambers` are accepted. This API does not expose strongholds, Nether fortresses, bastions or End cities; those queries return an unsupported message instead of launching the old server helper.
+
+Biome searches are bounded, sampled Overworld surface estimates on a 16-block grid, approximately 4,000 blocks in each direction. Cave biomes and other-dimension biome searches are unavailable in this adapter. Rare-biome searches can require several rate-limited requests. All locations are seed predictions; server plugins, altered world generation and terrain constraints can make them differ from the actual world.
+
+Companion v11 contains this backend. Your seed remains in J > Locator. Natural-block prediction is separate: it still requires the optional vanilla JAR, Java 21, an accepted EULA and chunk-reading dependencies. Optional `vanilla-locator.json` beside `vanilla_locator.py` supports `serverJar`, `javaExecutable`, `acceptEula` (boolean) and `maxHeapMb` (512–4096). Environment overrides remain supported. No API key is needed.

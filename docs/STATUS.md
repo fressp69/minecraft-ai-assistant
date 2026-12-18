@@ -12,3 +12,8 @@ Set SMP_VANILLA_SERVER_JAR to the path of an official Minecraft Java 1.21.11 ser
 See [VOICE.md](VOICE.md) for optional speaker enrollment and sentence playback. Follow-up requests such as `what about cherry grove` reuse the most recent search category only within the active world; username disambiguation remains separately scoped to a confirmed candidate list.
 
 The JAR bundles the companion source files as resources. In Voice, select Export companion files to copy them into `config/smpassistant-companion/`. Existing files are left untouched. Install the dependencies in a Python environment and run the exported assistant.py; no native binaries or runtimes are silently installed. Locator results remain available in the Locator tab for the active world.
+
+
+## Active structure/biome backend
+
+Structure and biome requests now use the MineSeedFinder HTTPS API through the companion loopback bridge. They do not launch the vanilla helper. See SEED_API.md for privacy, supported targets, version mapping, rate limits and sampled-biome scope. The optional server path remains only for natural blocks.

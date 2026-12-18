@@ -1,6 +1,6 @@
 # Brewing guide and incoming player notices
 
-Install the updated Fabric 1.21.11 assistant JAR in place of the old one and restart Minecraft. Stop any older companion, then start the v10 companion from J > Voice. Keep the existing config, Ollama model and ally list. The brewing panel and visual notices need neither Python nor an AI model. Spoken notices use the existing local companion with Microphone / speech enabled and its previously documented voice packages.
+Install the updated Fabric 1.21.11 assistant JAR in place of the old one and restart Minecraft. Stop any older companion, then start the v11 companion from J > Voice. Keep the existing config, Ollama model and ally list. The brewing panel and visual notices need neither Python nor an AI model. Spoken notices use the existing local companion with Microphone / speech enabled and its previously documented voice packages.
 
 ## Brewing stand panel
 

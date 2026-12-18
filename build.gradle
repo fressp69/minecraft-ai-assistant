@@ -27,3 +27,4 @@ processResources { from('docs/NEMOTRON.md') { into 'smpassistant/companion' } }
 processResources { from('docs/LOCAL_OLLAMA.md') { into 'smpassistant/companion' } }
 processResources { from('docs/MODES_AND_TRACKING.md') { into 'smpassistant/companion' } }
 processResources { from('docs/BREWING_AND_NOTICES.md') { into 'smpassistant/companion' } }
+processResources { from('docs/SEED_API.md') { into 'smpassistant/companion' } }

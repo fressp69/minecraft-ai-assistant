@@ -19,11 +19,11 @@ final class VanillaLocator {
         if(busy){AssistantClient.say("Vanilla prediction already running.");return;}
         busy=true;var world=mc.world;String scope=AssistantClient.scope;
         var body=new Gson().toJson(Map.of("seed",seed,"kind",kind,"name",name,"dimension",world.getRegistryKey().getValue().toString(),"x",mc.player.getBlockX(),"y",mc.player.getBlockY(),"z",mc.player.getBlockZ()));
-        AssistantClient.say("Starting isolated vanilla world prediction for "+name+".");
+        AssistantClient.say((kind.equals("block")?"Starting isolated natural-block prediction for ":"Searching the seed API for ")+name+".");
         HTTP.sendAsync(HttpRequest.newBuilder(URI.create("http://127.0.0.1:8766/locate")).timeout(Duration.ofMinutes(10)).header("Authorization","Bearer "+cfg.voiceToken).header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(body)).build(),HttpResponse.BodyHandlers.ofString())
         .whenComplete((r,e)->mc.execute(()->{busy=false;if(mc.world!=world||!AssistantClient.scope.equals(scope)||!AssistantClient.allowed())return;
             try{if(e!=null||r.statusCode()!=200)throw new IllegalStateException();AssistantClient.locatorReply(JsonParser.parseString(r.body()).getAsJsonObject().get("text").getAsString());}
-            catch(Exception ex){AssistantClient.locatorReply("Local vanilla prediction companion unavailable or timed out.");}
+            catch(Exception ex){AssistantClient.locatorReply("Local locator companion unavailable or search timed out.");}
         }));
     }
 }

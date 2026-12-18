@@ -27,7 +27,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_response(code); self.send_header("Content-Type","application/json"); self.send_header("Content-Length",str(len(data))); self.end_headers(); self.wfile.write(data)
     def do_GET(self):
         if not self.authorized(): return self.send_json({},403)
-        if self.path=="/health":return self.send_json({"ok":True,"backend":BACKEND,"model":MODEL})
+        if self.path=="/health":return self.send_json({"ok":True,"backend":BACKEND,"model":MODEL,"seed_api":"MineSeedFinder HTTPS API","seed_profile":"Java 1.21.11 via 1.21.9 profile"})
         if self.path=="/models":
             try:return self.send_json({"models":models(BACKEND)})
             except InferenceError as exc:return self.send_json({"error":str(exc)},503)
@@ -195,6 +195,8 @@ def main():
     speaker=Speaker(args.speaker_model,args.speaker_profile,args.speaker_threshold,args.enroll_voice) if args.speaker_model else None
     if args.enroll_voice:speaker.enroll();return
     if len(TOKEN)<24: p.error("Set SMP_ASSISTANT_TOKEN to the token in Minecraft config/smpassistant.json.")
+    from seed_api import start_bridge
+    seed_bridge=start_bridge()
     server=http.server.ThreadingHTTPServer(("127.0.0.1",8766),Handler)
     threading.Thread(target=server.serve_forever,daemon=True).start()
     if args.text_only:
@@ -202,9 +204,9 @@ def main():
             while True:
                 try:REPLIES.get(timeout=1)
                 except queue.Empty:pass
-        except KeyboardInterrupt:server.shutdown();return
+        except KeyboardInterrupt:server.shutdown();seed_bridge.shutdown();return
     threading.Thread(target=speech_worker,args=(args.edge_tts,args.voice),daemon=True).start()
     try:listen(args.wake,speaker)
-    finally:server.shutdown()
+    finally:server.shutdown();seed_bridge.shutdown()
 
 if __name__=="__main__": main()

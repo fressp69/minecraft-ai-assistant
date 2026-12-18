@@ -50,7 +50,7 @@ final class BiomeLocator {
                 }
                 if(best==null)return "No "+name.replace('_',' ')+" found on the sampled surface grid.";
                 return "Predicted "+name.replace('_',' ')+" near "+best.x+", "+best.z+" ("+Math.round(best.distance)+" blocks). Surface sample, not verified.";
-            }catch(Exception e){return "Biome search failed. Start a compatible local SeedFinder service.";}
+            }catch(Exception e){return "Biome API search failed. Start the updated companion and check your internet connection.";}
         }).whenComplete((reply,error)->mc.execute(()->{busy=false;if(mc.world==world&&AssistantClient.scope.equals(scope)&&AssistantClient.allowed())AssistantClient.locatorReply(error==null?reply:"Biome search failed.");}));
     }
     static Point tile(String seed,int tx,int tz,int x,int z,int id,int size,int scale)throws Exception{

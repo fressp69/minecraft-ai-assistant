@@ -24,7 +24,7 @@ Targets are checked against the actual entity/block registries before any seed r
 
 Natural-block results remain predictions and retain the existing requirements: a manually supplied world seed, local companion, exact-version vanilla prediction setup and required user EULA acceptance. If the seed is absent, loaded-block tracking stays active and only the natural search is skipped. Unavailable prediction services do not disable loaded tracking. Server/world settings can make natural predictions differ from actual terrain.
 
-The updated scripts export into `config/smpassistant-companion-v10`, preserving earlier edited exports. Stop the old companion before starting the new one. Fabric 1.21.11, Java 21 and existing per-SMP opt-in permissions remain unchanged.
+The updated scripts export into `config/smpassistant-companion-v11`, preserving earlier edited exports. Stop the old companion before starting the new one. Fabric 1.21.11, Java 21 and existing per-SMP opt-in permissions remain unchanged.
 
 
 ## Short recipes and feature phrases

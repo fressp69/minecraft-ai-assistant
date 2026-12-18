@@ -11,9 +11,13 @@ final class SeedLocator {
     private static final Map<String,Integer> TYPES=Map.ofEntries(
         Map.entry("desert pyramid",1),Map.entry("desert temple",1),Map.entry("jungle temple",2),Map.entry("swamp hut",3),Map.entry("igloo",4),Map.entry("village",5),Map.entry("ocean ruin",6),Map.entry("shipwreck",7),Map.entry("ocean monument",8),Map.entry("woodland mansion",9),Map.entry("pillager outpost",10),Map.entry("ruined portal",11),Map.entry("nether ruined portal",12),Map.entry("ancient city",13),Map.entry("buried treasure",14),Map.entry("mineshaft",15),Map.entry("trail ruins",23),Map.entry("trial chambers",24));
     static boolean busy;
-    static boolean recognizes(String name){return TYPES.containsKey(name.replace('_',' '))||Set.of("stronghold","fortress","nether_fortress","bastion","bastion_remnant","end_city").contains(name);}
+    static String normalize(String name){
+        name=name.trim().toLowerCase(Locale.ROOT).replaceFirst("^minecraft:","").replace('_',' ');
+        return Map.of("trial chamber","trial chambers","ancient cities","ancient city","monument","ocean monument","mansion","woodland mansion","witch hut","swamp hut","jungle pyramid","jungle temple").getOrDefault(name,name);
+    }
+    static boolean recognizes(String name){name=normalize(name);return TYPES.containsKey(name)||Set.of("stronghold","fortress","nether fortress","bastion","bastion remnant","end city").contains(name);}
     static void search(String input,MinecraftClient mc){
-        String name=input.trim().replace('_',' ');Integer type=TYPES.get(name);
+        String name=normalize(input);Integer type=TYPES.get(name);
         if(type==null){VanillaLocator.search("structure",name);return;}
         String seed=AssistantClient.CFG.seeds.get(AssistantClient.scope);
         if(seed==null){AssistantClient.say("Set a world seed in the assistant screen.");return;}
@@ -33,7 +37,7 @@ final class SeedLocator {
                     best.sort(Comparator.comparingDouble(a->Math.hypot(a.get("x").getAsDouble()-x,a.get("z").getAsDouble()-z)));
                     if(best.isEmpty())result="No predicted "+name+" in the 8000-block search radius.";
                     else {var p=best.getFirst();int px=p.get("x").getAsInt(),pz=p.get("z").getAsInt();result="Predicted "+name+" at "+px+", "+pz+" ("+Math.round(Math.hypot(px-x,pz-z))+" blocks "+Logic.cardinal(px-x,pz-z)+"). Not verified in the world.";}
-                }catch(Exception e){result="SeedFinder unavailable or invalid response. Start its local service on port 7890.";}
+                }catch(Exception e){result="Seed API unavailable. Start the updated companion and check your internet connection.";}
                 String answer=result;mc.execute(()->{busy=false;if(mc.world==world&&AssistantClient.scope.equals(scope)&&AssistantClient.allowed())AssistantClient.locatorReply(answer);});
             });
     }
