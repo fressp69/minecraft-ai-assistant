@@ -78,7 +78,7 @@ final class AssistantScreen extends Screen {
         switch(page){
             case OVERVIEW -> {
                 heading("REQUEST",109);field("request",80,123,480,"","Type a request...");
-                button(80,149,235,"Run request",()->request(val("request")));
+                button(80,149,235,"Run request",()->Conversation.submit(val("request"),true));
                 button(325,149,235,"Stop tracking",()->request("stop tracking"));
                 toggle(80,176,235,"Allow on this SMP",AssistantClient::allowed,()->{if(!connected()||MC.isInSingleplayer())return;if(!CFG.allowedServers.add(scope))CFG.allowedServers.remove(scope);CFG.save();clear();hazards=false;});
                 line(80,207,470,"Client-only / no combat automation",MUTED);
@@ -99,7 +99,7 @@ final class AssistantScreen extends Screen {
             }
             case BLOCKS -> {
                 heading("LOADED BLOCK TRACKING",109);field("block",80,124,480,blockFilter.replaceFirst("^minecraft:",""),"Block ID");
-                button(80,150,235,"Track loaded blocks",()->request("highlight block "+val("block")));
+                button(80,150,235,"Track loaded blocks",()->request("locate loaded block "+val("block")));
                 button(325,150,235,"Clear block tracking",()->{request("stop block tracking");fieldIds.get("block").widget.setText("");});
                 box(80,182,480,59);
                 dynamic(90,192,450,()->"Matches: "+SCAN.matches().size()+(SCAN.complete()?"":" (scanning)"),GOLD);
@@ -134,19 +134,23 @@ final class AssistantScreen extends Screen {
                 line(90,241,450,"Heuristic detection  /  Loaded client data only",MUTED);
             }
             case VOICE -> {
-                heading("LOCAL COMPANION",109);
-                toggle(80,124,235,"Local companion",()->CFG.voiceEnabled,()->{CFG.voiceEnabled=!CFG.voiceEnabled;if(CFG.voiceToken==null||CFG.voiceToken.isBlank())CFG.voiceToken=UUID.randomUUID().toString();CFG.save();VOICE.reset();});
-                button(80,151,235,"Export companion files",CompanionExport::export);
-                button(325,151,235,"Copy companion token",()->{if(CFG.voiceToken!=null&&!CFG.voiceToken.isBlank()){MC.keyboard.setClipboard(CFG.voiceToken);say("Companion token copied locally.");}else say("Enable companion first.");});
-                button(80,178,235,"Test voice response",()->say("Protocol online. Ready when you are."));
-                button(325,178,235,"Stop speech",VOICE::stopSpeech);
-                box(80,211,480,59);
-                line(90,220,450,"1. Export scripts and install Python dependencies.",MUTED);
-                line(90,233,450,"2. Set the companion token and launch assistant.py.",MUTED);
-                line(90,246,450,"3. Say \"Protocol\" or \"Ultron\" followed by your request.",MUTED);
+                heading("PROTOCOL / ULTRON",109);
+                toggle(80,124,235,"Local companion",()->CFG.voiceEnabled,()->{CFG.voiceEnabled=!CFG.voiceEnabled;if(CFG.voiceToken==null||CFG.voiceToken.isBlank())CFG.voiceToken=UUID.randomUUID().toString();CFG.save();if(!CFG.voiceEnabled)CompanionProcess.stop();VOICE.reset();});
+                toggle(325,124,235,"Microphone / speech",()->CFG.companionVoice,()->{CFG.companionVoice=!CFG.companionVoice;CFG.save();});
+                field("model",80,151,342,Objects.toString(CFG.aiModel,""),"Model tag (local or cloud)");
+                button(432,151,128,"Next model",()->fieldIds.get("model").widget.setText(CompanionProcess.nextModel(val("model"))));
+                button(80,178,154,"Switch backend",()->{CFG.aiBackend="ollama".equals(CFG.aiBackend)?"omniroute":"ollama";CFG.save();say("Backend: "+CFG.aiBackend+". Restart companion to apply.");});
+                button(243,178,154,"Refresh models",CompanionProcess::refreshModels);
+                button(406,178,154,"Export / guide",CompanionExport::export);
+                button(80,205,154,"Start companion",()->{CFG.aiModel=val("model");CFG.save();CompanionProcess.start();});
+                button(243,205,154,"Stop companion",CompanionProcess::stop);
+                button(406,205,154,"Test connection",CompanionProcess::test);
+                dynamic(80,235,480,()->"Backend: "+Objects.toString(CFG.aiBackend,"ollama")+" / Bridge: "+VOICE.status(),GOLD);
+                line(80,249,480,"Cloud backends send prompts/history to the selected provider.",MUTED);
+                line(80,263,480,"Text needs Python only. Voice setup: exported VOICE.md.",MUTED);
             }
             case PROMPT -> {
-                heading("TALK TO ULTRON",109);box(80,123,480,120);
+                dynamic(80,109,480,()->"ULTRON / "+(CFG.casual()?"CASUAL":"AWARE"),GOLD);box(80,123,480,120);
                 field("prompt",80,250,395,"","Ask anything about Minecraft...");
                 button(485,250,75,"ENTER",this::submitPrompt);
                 line(80,282,365,"Scroll conversation  /  Wiki links in local chat",MUTED);
@@ -156,8 +160,13 @@ final class AssistantScreen extends Screen {
                 button(80,124,480,"Edit HUD positions",()->{remember();MC.setScreen(new HudEditor(this));});
                 toggle(80,151,235,"Status HUD",()->CFG.hudVisible,()->{CFG.hudVisible=!CFG.hudVisible;CFG.save();});
                 button(325,151,235,"Reset HUD positions",()->{CFG.resetHud();CFG.save();});
-                line(80,186,470,"Drag status and hazard panels.",MUTED);
-                line(80,201,470,"Subtitles use the native, centered action bar.",MUTED);
+                toggle(80,181,235,"Incoming player notices",()->CFG.playerNotices,()->{CFG.playerNotices=!CFG.playerNotices;CFG.save();PlayerNotifier.reset();});
+                toggle(325,181,235,"Notice voice alerts",()->CFG.playerNoticeSpeech,()->{CFG.playerNoticeSpeech=!CFG.playerNoticeSpeech;CFG.save();});
+                toggle(80,208,235,"Notify allies",()->CFG.allyNotices,()->{CFG.allyNotices=!CFG.allyNotices;CFG.save();PlayerNotifier.reset();});
+                toggle(325,208,235,"Notify unknowns",()->CFG.unknownNotices,()->{CFG.unknownNotices=!CFG.unknownNotices;CFG.save();PlayerNotifier.reset();});
+                toggle(80,235,235,"Notice sound effects",()->CFG.playerNoticeSound,()->{CFG.playerNoticeSound=!CFG.playerNoticeSound;CFG.save();});
+                line(325,241,235,"64 blocks / 30s cooldown",MUTED);
+                line(80,258,470,"Voice needs Local companion + Microphone / speech.",MUTED);
             }
         }
         controls.add(new Control(459,282,101,19,"Done",this::close,null,false,false,-1));
@@ -307,7 +316,7 @@ final class AssistantScreen extends Screen {
         }
         if(focus!=null){
             if(input.key()==GLFW.GLFW_KEY_ENTER&&page==Page.PROMPT){submitPrompt();return true;}
-            if(input.key()==GLFW.GLFW_KEY_ENTER&&page==Page.OVERVIEW){request(val("request"));return true;}
+            if(input.key()==GLFW.GLFW_KEY_ENTER&&page==Page.OVERVIEW){Conversation.submit(val("request"),true);return true;}
             String before=focus.widget.getText();boolean result=focus.widget.keyPressed(input);
             if(!before.equals(focus.widget.getText()))GuiFx.type(focus.widget.getText().length());if(result)return true;
         }

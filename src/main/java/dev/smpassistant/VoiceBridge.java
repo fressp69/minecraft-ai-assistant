@@ -26,20 +26,39 @@ final class VoiceBridge {
         }));
     }
     boolean converse(String s,boolean speak){
-        if(!enabled()||s.length()>1000)return false;
+        if(!enabled()||!AssistantClient.CFG.casual()||s.length()>1000)return false;
         if(interpreting){Conversation.confirmation("I'm still processing the previous request.");return true;}
         interpreting=true;long epoch=generation;
-        http.sendAsync(req("/chat").timeout(Duration.ofSeconds(42)).header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(gson.toJson(java.util.Map.of("text",s,"history",Conversation.context())))).build(),HttpResponse.BodyHandlers.ofString())
+        http.sendAsync(req("/chat").timeout(Duration.ofSeconds(42)).header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(gson.toJson(java.util.Map.of("text",s,"history",Conversation.context(),"mode","casual")))).build(),HttpResponse.BodyHandlers.ofString())
         .whenComplete((r,e)->AssistantClient.MC.execute(()->{
             if(epoch!=generation)return;interpreting=false;
-            if(!enabled()||!AssistantClient.connected())return;
+            if(!enabled()||!AssistantClient.connected()||!AssistantClient.CFG.casual())return;
             try{if(e!=null||r.statusCode()!=200)throw new IllegalStateException();
                 var obj=JsonParser.parseString(r.body()).getAsJsonObject();
-                String command=obj.get("command").getAsString();
-                if(!command.isBlank()&&command.length()<=200){AssistantClient.request(command,false,speak);return;}
-                Conversation.answer(obj.get("answer").getAsString(),obj.get("wiki").getAsString(),obj.get("offer").getAsString(),speak);
+                // Casual responses can never execute actions, even with an old or malformed companion.
+                Conversation.answer(obj.get("answer").getAsString(),obj.get("wiki").getAsString(),"",speak);
             }catch(Exception ex){Conversation.confirmation("Conversation companion unavailable. Export the latest scripts and check the connection.");}
         }));return true;
+    }
+    boolean interpret(String s,boolean speak){
+        if(!enabled()||AssistantClient.CFG.casual()||s.length()>1000)return false;
+        if(interpreting){Conversation.confirmation("I'm still processing the previous feature request.");return true;}
+        interpreting=true;long epoch=generation;
+        http.sendAsync(req("/interpret").timeout(Duration.ofSeconds(42)).header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(gson.toJson(java.util.Map.of("text",s)))).build(),HttpResponse.BodyHandlers.ofString())
+        .whenComplete((r,e)->AssistantClient.MC.execute(()->{
+            if(epoch!=generation)return;interpreting=false;
+            if(!enabled()||!AssistantClient.connected()||AssistantClient.CFG.casual())return;
+            try{
+                if(e!=null||r.statusCode()!=200)throw new IllegalStateException();
+                String command=JsonParser.parseString(r.body()).getAsJsonObject().get("text").getAsString();
+                if(command.isBlank()||command.length()>200||command.equals(s)){AssistantClient.say("Unrecognized feature command. Use /ultron casual for conversation.");return;}
+                if(TrackingRequest.loadedOnly(s)&&command.matches("(?i)^(?:locate|highlight|track) .*"))command+=" in my render distance";
+                AssistantClient.request(command,false,speak);
+            }catch(Exception ex){AssistantClient.say("Feature interpreter unavailable. Exact tracking and toggle commands still work.");}
+        }));return true;
+    }
+    void acknowledge(){
+        if(enabled())http.sendAsync(req("/ack").header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString("{}")).build(),HttpResponse.BodyHandlers.discarding()).exceptionally(e->null);
     }
     void stopSpeech(){
         if(enabled())http.sendAsync(req("/stop").header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString("{}")).build(),HttpResponse.BodyHandlers.discarding()).exceptionally(e->null);
@@ -47,5 +66,9 @@ final class VoiceBridge {
     void reply(String s){
         if(!enabled())return;
         http.sendAsync(req("/reply").header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(gson.toJson(java.util.Map.of("text",s,"confirm",!AssistantClient.choices.isEmpty()||Conversation.hasOffer())))).build(),HttpResponse.BodyHandlers.discarding()).exceptionally(e->null);
+    }
+    void alert(String text){
+        if(!enabled()||!AssistantClient.CFG.companionVoice)return;
+        http.sendAsync(req("/alert").header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(gson.toJson(java.util.Map.of("text",text)))).build(),HttpResponse.BodyHandlers.discarding()).exceptionally(e->null);
     }
 }

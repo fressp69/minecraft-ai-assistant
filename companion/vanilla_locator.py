@@ -1,7 +1,22 @@
 """Optional exact-version vanilla world simulation in an isolated temporary directory.
 Never touches a player's saves. Requires an explicitly supplied official 1.21.11
 server jar and user acceptance of Mojang's EULA. Results are predictions."""
-import io, gzip, math, os, pathlib, queue, re, struct, subprocess, tempfile, threading, time, zlib
+import io, gzip, json, math, os, pathlib, queue, re, struct, subprocess, sys, tempfile, threading, time, zlib
+
+SETTINGS_PATH=pathlib.Path(__file__).with_name("vanilla-locator.json")
+LOCAL_DEPS=pathlib.Path(__file__).with_name("locator-deps")
+if LOCAL_DEPS.is_dir():sys.path.insert(0,str(LOCAL_DEPS))
+
+def runtime_settings():
+    """Local settings apply to GUI-launched companions without changing system Java."""
+    settings=json.loads(SETTINGS_PATH.read_text(encoding="utf-8")) if SETTINGS_PATH.is_file() else {}
+    if not isinstance(settings,dict):raise ValueError("vanilla-locator.json must contain an object")
+    heap=int(os.environ.get("SMP_VANILLA_MAX_HEAP_MB",settings.get("maxHeapMb",2048)))
+    if not 512<=heap<=4096:raise ValueError("Vanilla maxHeapMb must be between 512 and 4096")
+    return {"serverJar":os.environ.get("SMP_VANILLA_SERVER_JAR") or settings.get("serverJar",""),
+            "javaExecutable":os.environ.get("SMP_VANILLA_JAVA") or settings.get("javaExecutable","java"),
+            "acceptEula":os.environ.get("SMP_ACCEPT_EULA")=="true" if "SMP_ACCEPT_EULA" in os.environ else settings.get("acceptEula") is True,
+            "maxHeapMb":heap}
 
 LOCK=threading.Lock()
 DIMENSIONS={"minecraft:overworld":"","minecraft:the_nether":"DIM-1","minecraft:the_end":"DIM1"}
@@ -55,8 +70,8 @@ def read_chunk(region,cx,cz):
         return nbtlib.File.parse(io.BytesIO(raw))
 
 class Server:
-    def __init__(self,jar,work):
-        self.proc=subprocess.Popen(["java","-Xms512m","-Xmx2G","-jar",str(jar),"nogui"],cwd=work,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding="utf-8",errors="replace",bufsize=1)
+    def __init__(self,jar,work,java="java",max_heap_mb=2048):
+        self.proc=subprocess.Popen([java,"-Xms256m",f"-Xmx{max_heap_mb}m","-jar",str(jar),"nogui"],cwd=work,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding="utf-8",errors="replace",bufsize=1,creationflags=subprocess.CREATE_NO_WINDOW if os.name=="nt" else 0)
         self.lines=queue.Queue(maxsize=4096)
         def pump():
             for line in self.proc.stdout:
@@ -79,8 +94,12 @@ class Server:
             except Exception:self.proc.kill();self.proc.wait(timeout=5)
 
 def locate(spec):
-    jar_value=os.environ.get("SMP_VANILLA_SERVER_JAR","")
-    if not jar_value or os.environ.get("SMP_ACCEPT_EULA")!="true":
+    if spec.get("kind") in ("structure","biome"):
+        from seed_api import locate as api_locate
+        return api_locate(spec)
+    settings=runtime_settings()
+    jar_value=settings["serverJar"]
+    if not jar_value or not settings["acceptEula"]:
         return "Vanilla seed engine not configured. Supply an official 1.21.11 server JAR and explicitly accept its EULA."
     jar=pathlib.Path(jar_value).expanduser().resolve()
     if not jar.is_file():return "Configured vanilla server JAR was not found."
@@ -102,7 +121,7 @@ def locate(spec):
                 "view-distance=2\nsimulation-distance=2\nspawn-protection=0\nenable-rcon=false\n"
                 "enable-query=false\nonline-mode=true\nmax-tick-time=-1\n"
                 "difficulty=peaceful\nspawn-animals=false\nspawn-monsters=false\nspawn-npcs=false\n")
-            server=Server(jar,work)
+            server=Server(jar,work,settings["javaExecutable"],settings["maxHeapMb"])
             try:
                 server.wait(lambda l:"Starting minecraft server version 1.21.11" in l,60)
                 server.wait(lambda l:'Done (' in l,120)

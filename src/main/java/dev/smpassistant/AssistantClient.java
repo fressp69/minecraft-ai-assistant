@@ -27,7 +27,7 @@ public final class AssistantClient implements ClientModInitializer {
     static final Settings CFG = Settings.load();
     static final ScanEngine SCAN = new ScanEngine();
     static final VoiceBridge VOICE = new VoiceBridge();
-    static boolean players, hostile, hazards;
+    static boolean players, hostile, hazards, allEntities;
     static String entityFilter="", blockFilter="";
     static String previousSearch="";
     static String locatorResult="No search yet.";
@@ -48,6 +48,7 @@ public final class AssistantClient implements ClientModInitializer {
     static final Map<String,Long> announced=new HashMap<>();
     static KeyBinding open, stop;
     @Override public void onInitializeClient(){
+        BrewingGuide.register();
         var category=KeyBinding.Category.create(Identifier.of("smpassistant","controls"));
         open=KeyBindingHelper.registerKeyBinding(new KeyBinding("key.smpassistant.open",InputUtil.Type.KEYSYM,GLFW.GLFW_KEY_J,category));
         stop=KeyBindingHelper.registerKeyBinding(new KeyBinding("key.smpassistant.stop",InputUtil.Type.KEYSYM,GLFW.GLFW_KEY_O,category));
@@ -60,7 +61,10 @@ public final class AssistantClient implements ClientModInitializer {
                 .then(literal("ally").executes(c->{relationship(StringArgumentType.getString(c,"username"),true);return 1;}))
                 .then(literal("unknown").executes(c->{relationship(StringArgumentType.getString(c,"username"),false);return 1;}))));
             dispatcher.register(literal("assistant").executes(c->{MC.setScreen(new AssistantScreen());return 1;})
-                .then(argument("request",StringArgumentType.greedyString()).executes(c->{request(StringArgumentType.getString(c,"request"));return 1;})));
+                .then(argument("request",StringArgumentType.greedyString()).executes(c->{Conversation.submit(StringArgumentType.getString(c,"request"),true);return 1;})));
+            dispatcher.register(literal("ultron").executes(c->{say("Ultron mode: "+(CFG.casual()?"casual":"aware")+". Use /ultron casual or /ultron aware.");return 1;})
+                .then(literal("casual").executes(c->{setInteractionMode("casual");return 1;}))
+                .then(literal("aware").executes(c->{setInteractionMode("aware");return 1;})));
         });
     }
     static boolean connected(){return MC.world!=null&&MC.player!=null;}
@@ -77,6 +81,7 @@ public final class AssistantClient implements ClientModInitializer {
         while(open.wasPressed())if(connected())MC.setScreen(new AssistantScreen());
         while(stop.wasPressed()){clear();hazards=false;}
         if(world!=MC.world){
+            PlayerNotifier.reset();
             ActionBar.clear();Conversation.reset();
             world=MC.world;scope=serverScope();clear();choices=List.of();choiceNames=List.of();hazards=false;
             lastAlertKey="";lastAlert=0;announced.clear();previousSearch="";locatorResult="No search yet.";VOICE.reset();
@@ -86,21 +91,22 @@ public final class AssistantClient implements ClientModInitializer {
         if(!choices.isEmpty()&&System.currentTimeMillis()>choiceExpiry){choices=List.of();choiceNames=List.of();}
         String actualScope=serverScope();if(!actualScope.equals(scope)){scope=actualScope;Conversation.reset();clear();hazards=false;choices=List.of();previousSearch="";locatorResult="No search yet.";VOICE.reset();}
         VOICE.tick();
-        if(!allowed()){entityTargets=List.of();SCAN.clear();return;}
+        if(ticks%10==0)PlayerNotifier.tick();
+        if(!allowed()){PlayerNotifier.reset();entityTargets=List.of();SCAN.clear();return;}
         ticks++;
-        if(ticks%5==0){if(players||hostile||!entityFilter.isEmpty())refreshEntities();else entityTargets=List.of();}
+        if(ticks%5==0){if(players||hostile||allEntities||!entityFilter.isEmpty())refreshEntities();else entityTargets=List.of();}
         SCAN.tick(MC,blockFilter,hazards);
         if(hazards&&ticks%10==0)checkHazards();
     }
-    static void clear(){previousSearch="";players=false;hostile=false;entityFilter="";blockFilter="";entityTargets=List.of();SCAN.clear();hazardMessage="";}
+    static void clear(){previousSearch="";players=false;hostile=false;allEntities=false;entityFilter="";blockFilter="";entityTargets=List.of();SCAN.clear();hazardMessage="";}
     static void say(String text){message=text;Conversation.confirmation(text);ActionBar.show(text);VOICE.reply(text);}
     static boolean requireAllowed(){if(allowed())return true;say("Enable assistance for this permitted SMP in settings first.");return false;}
     static void refreshEntities(){
         ArrayList<Entity> found=new ArrayList<>();
         for(Entity e:MC.world.getEntities()){
-            if(e==MC.player||!e.isAlive()||e.isInvisibleTo(MC.player)||!inRange(e.getBlockPos()))continue;
+            if(e==MC.player||!e.isAlive()||!EntityVisibility.allows(EntityVisibility.Use.HIGHLIGHT,e instanceof PlayerEntity,e.isInvisible(),e.isInvisibleTo(MC.player))||!inRange(e.getBlockPos()))continue;
             String type=Registries.ENTITY_TYPE.getId(e.getType()).toString();
-            if((players&&e instanceof PlayerEntity)||(hostile&&e instanceof HostileEntity)||(!entityFilter.isEmpty()&&(type.equals(entityFilter)||e.getName().getString().equalsIgnoreCase(entityFilter.replaceFirst("^minecraft:","")))))found.add(e);
+            if((allEntities&&!(e instanceof PlayerEntity))||(players&&e instanceof PlayerEntity)||(hostile&&e instanceof HostileEntity)||(!entityFilter.isEmpty()&&(type.equals(entityFilter)||e.getName().getString().equalsIgnoreCase(entityFilter.replaceFirst("^minecraft:","")))))found.add(e);
         }
         found.sort(Comparator.comparingDouble(e->e.squaredDistanceTo(MC.player)));
         entityTargets=List.copyOf(found.subList(0,Math.min(256,found.size())));
@@ -142,11 +148,29 @@ public final class AssistantClient implements ClientModInitializer {
         CFG.save();say(name+" is now "+(ally?"an ally.":"unknown."));
     }
     static boolean ally(Entity e){return CFG.allies.getOrDefault(scope,Set.of()).contains(e.getUuidAsString());}
+    static void setInteractionMode(String mode){
+        if(!Set.of("casual","aware").contains(mode))return;
+        CFG.interactionMode=mode;CFG.save();
+        VOICE.reset();VOICE.stopSpeech();Conversation.cancelOffer();choices=List.of();choiceNames=List.of();previousSearch="";
+        say(mode.equals("casual")?"Casual mode. Conversation only; assistant requests cannot change features.":"Aware mode. Feature commands only; casual talk is ignored.");
+    }
+    static void submitInput(String raw,boolean speak){
+        var mode=java.util.regex.Pattern.compile("(?i)^/?ultron (casual|aware)$").matcher(raw.strip());
+        if(mode.matches()){setInteractionMode(mode.group(1).toLowerCase(Locale.ROOT));return;}
+        if(CFG.casual()){
+            if(!VOICE.converse(raw,speak))Conversation.confirmation("Connect the companion and a conversation model for casual mode.");
+            return;
+        }
+        String q=TrackingRequest.clean(raw);
+        boolean followup=!previousSearch.isEmpty()&&(q.startsWith("what about ")||q.startsWith("same for "));
+        if(TrackingRequest.casualTalk(raw)||(!TrackingRequest.featureIntent(raw)&&!followup&&choices.isEmpty()&&!Conversation.hasOffer())){VOICE.acknowledge();return;}
+        request(raw,true,speak);
+    }
     static void request(String raw){request(raw,true,true);}
     static void request(String raw,boolean allowInterpret){request(raw,allowInterpret,true);}
     static void request(String raw,boolean allowInterpret,boolean speak){
-        String s=raw.trim().replaceFirst("(?i)^(?:(?:hey\\s+)?(?:protocol|ultron))\\b[,: ]*","").replaceFirst("[.!?]+$","");String q=s.toLowerCase(Locale.ROOT);
-        if(q.startsWith("what about ")&&!previousSearch.isEmpty()&&s.substring(11).matches("[a-zA-Z0-9_ -]{1,45}")&&!s.substring(11).matches("(?i).*(?:how|why|what|would|could|should|think|work|craft|recipe|farm).*")){request(previousSearch+s.substring(11),false);return;}
+        String source=raw.trim().replaceFirst("(?i)^(?:(?:hey\\s+)?(?:protocol|ultron))\\b[,: ]*","").replaceFirst("[.!?]+$","");String alias=TrackingRequest.alias(source);String s=alias==null?source:alias;String q=s.toLowerCase(Locale.ROOT);
+        if(q.startsWith("what about ")&&!previousSearch.isEmpty()&&s.substring(11).matches("[a-zA-Z0-9_ -]{1,45}")&&!s.substring(11).matches("(?i).*(?:how|why|what|would|could|should|think|work|craft|recipe|farm).*")){request((previousSearch.startsWith("locate ")&&BiomeLocator.recognizes(s.substring(11).replaceFirst("(?i)^a ",""))?"locate biome ":previousSearch)+s.substring(11).replaceFirst("(?i)^a ",""),false);return;}
         if(q.startsWith("same for ")&&!previousSearch.isEmpty()){request(previousSearch+s.substring(9),false);return;}
         if(q.equals("stop speaking")||q.equals("mute response")){VOICE.stopSpeech();return;}
         if(q.equals("open settings")||q.equals("open assistant")||q.equals("show my allies")){MC.setScreen(new AssistantScreen(q.equals("show my allies")?"PLAYERS":"OVERVIEW"));say("Assistant opened.");return;}
@@ -165,10 +189,10 @@ public final class AssistantClient implements ClientModInitializer {
         boolean gameAction=q.equals("hazards on")||q.startsWith("highlight ")||q.startsWith("locate ")||q.startsWith("hide ");
         if(gameAction&&!requireAllowed())return;
         if(q.equals("hazards on")){hazards=true;say("Hazard detection enabled.");return;}
-        if(q.equals("highlight nearby players"))q="highlight players";
-        if(q.equals("highlight nearby villagers"))q="highlight entity villager";
+        if(q.equals("highlight all entities")){allEntities=true;players=true;refreshEntities();say("Tracking loaded entities and players within render distance. No seed required.");return;}
         if(q.equals("highlight players")){players=true;say("Tracking players.");return;}
         if(q.equals("highlight hostile mobs")){hostile=true;say("Tracking hostile mobs.");return;}
+        if(trackRequest(s))return;
         if(q.startsWith("highlight entity ")){previousSearch="highlight entity ";entityFilter=normalize(q.substring(17));refreshEntities();say("Tracking "+entityFilter);return;}
         if(q.startsWith("highlight block ")){previousSearch="highlight block ";var id=Identifier.tryParse(normalize(q.substring(16)));if(id==null||!Registries.BLOCK.containsId(id)){say("Unknown block.");return;}blockFilter=id.toString();SCAN.clear();say("Tracking "+blockFilter);return;}
         if(q.startsWith("locate structure ")){previousSearch="locate structure ";SeedLocator.search(q.substring(17),MC);return;}
@@ -181,9 +205,39 @@ public final class AssistantClient implements ClientModInitializer {
         if(q.equals("hide players")){players=false;refreshEntities();say("Player tracking off.");return;}
         if(q.equals("hide hostile mobs")){hostile=false;refreshEntities();say("Hostile tracking off.");return;}
         if(q.equals("stop block tracking")){blockFilter="";SCAN.clear();say("Block tracking stopped.");return;}
-        if(q.equals("stop entity tracking")){players=false;hostile=false;entityFilter="";entityTargets=List.of();say("Entity tracking stopped.");return;}
-        if(allowInterpret&&VOICE.converse(s,speak))return;
-        Conversation.confirmation("Connect the local companion and configure a model for general conversation. Exact tracking commands still work.");
+        if(q.equals("stop entity tracking")){players=false;hostile=false;allEntities=false;entityFilter="";entityTargets=List.of();say("Entity tracking stopped.");return;}
+        if(!TrackingRequest.featureIntent(s)){VOICE.acknowledge();return;}
+        if(allowInterpret&&VOICE.interpret(s,speak))return;
+        Conversation.confirmation("Unrecognized feature command. Use /ultron casual for conversation.");
+    }
+    private static boolean knownEntity(String name){
+        var id=Identifier.tryParse(name);
+        if(id!=null&&Registries.ENTITY_TYPE.containsId(id))return true;
+        if(MC.world!=null)for(var e:MC.world.getEntities())if(e.getName().getString().equalsIgnoreCase(name.replaceFirst("^minecraft:","")))return true;
+        return false;
+    }
+    private static boolean trackRequest(String input){
+        var target=TrackingRequest.parse(input,AssistantClient::knownEntity,
+            name->{var id=Identifier.tryParse(name);return id!=null&&Registries.BLOCK.containsId(id);},
+            name->BiomeLocator.recognizes(name.replace('_',' ')),SeedLocator::recognizes);
+        if(target==null)return false;
+        if(target.kind()==TrackingRequest.Kind.UNKNOWN){say("Unknown tracking target. Use an exact entity, block, biome or structure name.");return true;}
+        if(target.kind()==TrackingRequest.Kind.AMBIGUOUS){say("That name is both an entity and a block. Specify 'track entity' or 'track block'.");return true;}
+        if(!requireAllowed())return true;
+        String name=target.name();
+        switch(target.kind()){
+            case ENTITY -> {previousSearch="highlight entity ";entityFilter=name;refreshEntities();say("Tracking loaded "+name.replaceFirst("^minecraft:","").replace('_',' ')+" entities. No seed required.");}
+            case BLOCK -> {
+                previousSearch=target.loadedOnly()?"locate loaded block ":"locate block ";blockFilter=name;SCAN.clear();
+                if(target.loadedOnly())say("Tracking "+name+" in loaded chunks only.");
+                else if(CFG.seeds.getOrDefault(scope,"").isBlank())say("Tracking "+name+" in loaded chunks. Natural generation search additionally needs a world seed.");
+                else {say("Tracking "+name+" in loaded chunks and attempting natural generation search.");VanillaLocator.search("block",name);}
+            }
+            case BIOME -> {if(target.loadedOnly())say("Render-distance-only locating supports entities and blocks. No seed search was started.");else{previousSearch="locate biome ";BiomeLocator.search(name.replace('_',' '),MC);}}
+            case STRUCTURE -> {if(target.loadedOnly())say("Render-distance-only locating supports entities and blocks. No seed search was started.");else{previousSearch="locate structure ";SeedLocator.search(name.replace('_',' '),MC);}}
+            default -> {}
+        }
+        return true;
     }
     static String normalize(String s){String a=s.trim().replace(' ','_');return a.contains(":")?a:"minecraft:"+a;}
     static void checkHazards(){
@@ -200,7 +254,7 @@ public final class AssistantClient implements ClientModInitializer {
     static void render(DrawContext c){
         if(!connected())return;
         if(allowed()){
-            for(Entity e:entityTargets)if(e.isAlive()&&!e.isInvisibleTo(MC.player)&&inRange(e.getBlockPos())){
+            for(Entity e:entityTargets)if(e.isAlive()&&EntityVisibility.allows(EntityVisibility.Use.HIGHLIGHT,e instanceof PlayerEntity,e.isInvisible(),e.isInvisibleTo(MC.player))&&inRange(e.getBlockPos())){
                 int col=e instanceof PlayerEntity?(ally(e)?CFG.allyColor:CFG.unknownColor):e instanceof HostileEntity?CFG.hostileColor:CFG.entityColor;
                 MarkerRenderer.box(c,e.getBoundingBox(),col);
             }
@@ -208,6 +262,7 @@ public final class AssistantClient implements ClientModInitializer {
             if(hazards){int count=0;for(var h:SCAN.lastHazards())for(var p:h.evidence())if(count++<128&&inRange(p))MarkerRenderer.box(c,new Box(p),CFG.hazardColor);}
         }
         int w=c.getScaledWindowWidth(),h=c.getScaledWindowHeight();
+        PlayerNotifier.render(c,w,h);
         if(CFG.hudVisible)HudLayout.status(c,w,h,false);
         if(!hazardMessage.isEmpty()&&hazards&&allowed()){
             int hx=HudLayout.hazardX(w,h),hy=HudLayout.hazardY(w,h);

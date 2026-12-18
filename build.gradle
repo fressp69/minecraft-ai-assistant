@@ -8,15 +8,23 @@ dependencies {
     modImplementation 'net.fabricmc:fabric-loader:0.19.3'
     modImplementation 'net.fabricmc.fabric-api:fabric-api:0.141.1+1.21.11'
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testImplementation 'net.fabricmc:fabric-loader-junit:0.19.3'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 java { toolchain.languageVersion = JavaLanguageVersion.of(21) }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = 21 }
-test { useJUnitPlatform() }
+test { useJUnitPlatform(); testLogging { exceptionFormat = 'full' } }
 processResources { inputs.property 'version', project.version; filesMatching('fabric.mod.json') { expand(version: project.version) } }
 
 // Include the optional companion's source, not Python runtimes/native binaries.
 processResources {
-    from('companion') { into 'smpassistant/companion'; include '*.py', 'requirements.txt'; exclude 'test_*.py' }
+    from('companion') { into 'smpassistant/companion'; include '*.py', 'requirements.txt', 'recipes-1.21.11.json', 'intent-aliases.json'; exclude 'test_*.py' }
     from('docs/VOICE.md') { into 'smpassistant/companion' }
+    from('docs/OLLAMA.md') { into 'smpassistant/companion' }
 }
+
+processResources { from('docs/NEMOTRON.md') { into 'smpassistant/companion' } }
+processResources { from('docs/LOCAL_OLLAMA.md') { into 'smpassistant/companion' } }
+processResources { from('docs/MODES_AND_TRACKING.md') { into 'smpassistant/companion' } }
+processResources { from('docs/BREWING_AND_NOTICES.md') { into 'smpassistant/companion' } }
+processResources { from('docs/SEED_API.md') { into 'smpassistant/companion' } }

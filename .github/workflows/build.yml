@@ -2,6 +2,7 @@ name: Build Minecraft AI Assistant
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: write
@@ -24,7 +25,7 @@ jobs:
         with:
           gradle-version: '9.5.1'
       - name: Test Python intent routing
-        run: cd companion && python3 -m unittest test_router.py test_vanilla_locator.py test_voice.py test_conversation.py && python3 -m py_compile assistant.py router.py vanilla_locator.py speaker.py conversation.py
+        run: cd companion && python3 -m unittest discover -v && python3 -m py_compile assistant.py router.py vanilla_locator.py speaker.py conversation.py inference.py recipes.py seed_api.py
       - run: gradle clean build --no-daemon --stacktrace
       - name: Validate standalone remapped JAR
         run: |
@@ -35,9 +36,13 @@ jobs:
           unzip -p "$jar" fabric.mod.json
           unzip -p "$jar" smpassistant.mixins.json
           unzip -l "$jar" | grep "smpassistant/companion/assistant.py"
+          unzip -l "$jar" | grep "smpassistant/companion/inference.py"
+          unzip -l "$jar" | grep "smpassistant/companion/recipes-1.21.11.json"
+          unzip -l "$jar" | grep "smpassistant/companion/intent-aliases.json"
+          unzip -l "$jar" | grep "smpassistant/companion/seed_api.py"
           sha256sum "$jar"
       - name: Publish development build
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
